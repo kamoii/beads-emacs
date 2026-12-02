@@ -368,6 +368,8 @@ Interactively, use the issue at point in a list or the displayed detail issue."
   (interactive
    (list (cond
           ((derived-mode-p 'beads-list-mode) (beads-list-current-id))
+          ((derived-mode-p 'beads-vui-list-mode)
+           (and (fboundp 'vui-key-at) (funcall 'vui-key-at)))
           ((derived-mode-p 'beads-show-mode) beads-show-id))))
   (unless (and (stringp id) (not (string-empty-p id)))
     (user-error "Select an issue in a Beads list or detail buffer"))

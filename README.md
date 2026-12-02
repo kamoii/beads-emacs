@@ -80,6 +80,20 @@ opens the issue in its original workspace.  The link contains the absolute
 workspace path, so it must be updated if the workspace moves or is opened
 on another machine at a different path.
 
+For embedding an issue list in a Vui application, install `vui` and require
+`beads-vui`.  Pass normalized issue objects and an issue-ID callback:
+
+```elisp
+(vui-component 'beads-issue-list-table
+               :issues issues
+               :on-open (lambda (id) (beads-show id workspace)))
+```
+
+The containing application supplies and refreshes `issues` and decides how to
+handle selection.  The component does not fetch data or sort the list.
+For an issue browser with asynchronous loading and a refresh button, use
+`M-x beads-vui-list` or embed `beads-issue-list` with a `:workspace`.
+
 Issue rows prioritize the type icon, priority, compact state, ID, and title.
 Their creation age stays aligned at the right edge so recent work remains easy
 to spot without requiring rigid, wide columns.

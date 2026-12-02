@@ -5,7 +5,7 @@
 
 ;; Author: Dave Beckett <dave@dajobe.org>
 ;; Version: 0.1.6
-;; Package-Requires: ((emacs "29.1") (transient "0.3.7"))
+;; Package-Requires: ((emacs "29.1") (transient "0.3.7") (vui "1.4.0"))
 ;; Keywords: tools, project
 ;; URL: https://github.com/dajobe/beads-emacs
 

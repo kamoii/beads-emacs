@@ -20,6 +20,8 @@
 (declare-function beads-list-refresh "beads-list" ())
 (declare-function beads-show-refresh "beads-show" ())
 (declare-function beads-triage-refresh "beads-triage" ())
+(declare-function vui-key-at "vui" (&optional pos))
+(declare-function beads-vui-list-refresh "beads-vui" ())
 
 (defconst beads-edit-priorities '("0" "1" "2" "3" "4")
   "Priority values accepted by br.")
@@ -67,6 +69,8 @@
 (defun beads-edit-current-id (&optional prompt workspace)
   "Return the current issue ID, or ask using PROMPT in WORKSPACE."
   (or (and (boundp 'beads-show-id) beads-show-id)
+      (and (derived-mode-p 'beads-vui-list-mode)
+           (fboundp 'vui-key-at) (vui-key-at))
       (and (derived-mode-p 'tabulated-list-mode)
            (tabulated-list-get-id))
       (beads-edit--read-id (or prompt "Issue: ")
@@ -82,6 +86,7 @@
                           (file-truename workspace)))
           (cond
            ((derived-mode-p 'beads-list-mode) (beads-list-refresh))
+           ((derived-mode-p 'beads-vui-list-mode) (beads-vui-list-refresh))
            ((derived-mode-p 'beads-show-mode) (beads-show-refresh))
            ((derived-mode-p 'beads-triage-mode) (beads-triage-refresh))))))))
 
