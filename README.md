@@ -74,6 +74,12 @@ buffer when the same issue is opened again. Visible Beads buffers watch the
 workspace JSONL export and automatically refresh after debounced external
 changes.
 
+In an issue detail buffer, use `M-x org-store-link` to store an Org link.
+Insert it into an Org buffer with `M-x org-insert-link`; following the link
+opens the issue in its original workspace.  The link contains the absolute
+workspace path, so it must be updated if the workspace moves or is opened
+on another machine at a different path.
+
 Issue rows prioritize the type icon, priority, compact state, ID, and title.
 Their creation age stays aligned at the right edge so recent work remains easy
 to spot without requiring rigid, wide columns.
