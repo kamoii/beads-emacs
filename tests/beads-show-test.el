@@ -216,43 +216,52 @@
       (when (buffer-live-p opened-buffer)
         (kill-buffer opened-buffer)))))
 
-(ert-deftest beads-show-reuses-one-buffer-for-different-issues-and-workspaces ()
-  (let ((workspace-one "/tmp/beads-one/")
-        (workspace-two "/tmp/beads-two/")
-        opened-buffers
-        refreshes)
-    (when-let* ((existing (get-buffer beads-show-buffer-name)))
-      (kill-buffer existing))
+(ert-deftest beads-show-reuses-buffer-for-workspace-symlink ()
+  (beads-test-with-workspace
+    (let ((alias (expand-file-name "alias" root))
+          opened-buffer)
+      (make-symbolic-link root alias)
+      (unwind-protect
+          (cl-letf (((symbol-function 'beads-show-refresh) #'ignore)
+                    ((symbol-function 'beads-watch-workspace) #'ignore)
+                    ((symbol-function 'pop-to-buffer) #'ignore))
+            (setq opened-buffer (beads-show "bve-one" root))
+            (should (eq opened-buffer (beads-show "bve-one" alias))))
+        (when (buffer-live-p opened-buffer)
+          (kill-buffer opened-buffer))))))
+
+(ert-deftest beads-show-keeps-distinct-issues-and-workspaces ()
+  (let* ((workspace-one "/tmp/one/shared/")
+         (workspace-two "/tmp/two/shared/")
+         (beads-show-buffer-name "*Beads test issue*")
+         (unrelated (generate-new-buffer
+                     (format "%s %s <%s>" beads-show-buffer-name
+                             "bve-one" workspace-one)))
+         opened-buffers)
     (unwind-protect
         (cl-letf (((symbol-function 'beads-workspace-root)
-                   (lambda (&optional directory) directory))
-                  ((symbol-function 'beads-show-refresh)
-                   (lambda ()
-                     (push (list beads-show-id beads-workspace) refreshes)))
+                   (lambda (&optional directory) (or beads-workspace directory)))
+                  ((symbol-function 'beads-show-refresh) #'ignore)
                   ((symbol-function 'beads-watch-workspace) #'ignore)
-                  ((symbol-function 'pop-to-buffer)
-                   (lambda (buffer &rest _ignored)
-                     (push buffer opened-buffers))))
-          (let ((first (beads-show "bve-one" workspace-one)))
-            (with-current-buffer first
-              (let ((inhibit-read-only t))
-                (erase-buffer)
-                (insert "First issue details")))
-            (let ((second (beads-show "bve-two" workspace-two)))
-              (should (eq first second))
-              (should (equal (buffer-name second) beads-show-buffer-name))
-              (should (equal opened-buffers (list second first)))
-              (should (equal refreshes
-                             `(("bve-two" ,workspace-two)
-                               ("bve-one" ,workspace-one))))
-              (with-current-buffer second
-                (should (equal beads-show-id "bve-two"))
-                (should (equal beads-workspace workspace-two))
-                (should-not beads-show-issue)
-                (should (equal (buffer-string)
-                               "Loading issue bve-two...\n"))))))
-      (when-let* ((buffer (get-buffer beads-show-buffer-name)))
-        (kill-buffer buffer)))))
+                  ((symbol-function 'pop-to-buffer) #'ignore))
+          (let* ((first (beads-show "bve-one" workspace-one))
+                 (again (beads-show "bve-one" workspace-one))
+                 (other-id (beads-show "bve-two" workspace-one))
+                 (other-workspace
+                  (with-current-buffer first
+                    (beads-show "bve-one" workspace-two))))
+            (setq opened-buffers (list first other-id other-workspace))
+            (should (eq first again))
+            (should-not (eq first unrelated))
+            (should-not (eq first other-id))
+            (should-not (eq first other-workspace))
+            (should (equal (buffer-local-value 'beads-workspace other-workspace)
+                           workspace-two))
+            (should (equal (buffer-local-value 'beads-show-id other-id) "bve-two"))
+            (with-current-buffer unrelated
+              (should-not (derived-mode-p 'beads-show-mode)))))
+      (mapc (lambda (buffer) (when (buffer-live-p buffer) (kill-buffer buffer)))
+            (cons unrelated opened-buffers)))))
 
 (provide 'beads-show-test)
 

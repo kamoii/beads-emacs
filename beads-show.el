@@ -31,7 +31,7 @@
 (declare-function beads-menu "beads-transient" ())
 
 (defcustom beads-show-buffer-name "*Beads issue*"
-  "Name of the reusable buffer used to display issue details."
+  "Base name for issue detail buffers."
   :type 'string
   :group 'beads)
 
@@ -285,8 +285,20 @@ value."
      (list (beads-show--read-id root) root)))
   (when (string-empty-p id)
     (user-error "Issue ID cannot be empty"))
-  (let* ((root (beads-workspace-root workspace))
-         (buffer (get-buffer-create beads-show-buffer-name)))
+  (let* ((root (if workspace
+                   (let ((beads-workspace nil))
+                     (beads-workspace-root workspace))
+                 (beads-workspace-root)))
+         (buffer
+          (or (seq-find
+               (lambda (candidate)
+                 (with-current-buffer candidate
+                   (and (derived-mode-p 'beads-show-mode)
+                        (equal beads-workspace root)
+                        (equal beads-show-id id))))
+               (buffer-list))
+              (generate-new-buffer
+               (format "%s %s <%s>" beads-show-buffer-name id root)))))
     (with-current-buffer buffer
       (unless (derived-mode-p 'beads-show-mode)
         (beads-show-mode))
