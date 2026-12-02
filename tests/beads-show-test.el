@@ -76,7 +76,7 @@
       (dolist (fragment '("Main issue" "Status: in_progress" "Priority: P1"
                           "Labels: emacs, ui" "Description text"
                           "Acceptance text" "Depends on" "bve-dep  Dependency"
-                          "[blocks]" "\nBlocks\n" "bve-child  Child  [parent-child]"
+                          "[blocks]" "\nDepended on by\n" "bve-child  Child  [parent-child]"
                           "Comments"
                           "alice  2026-08-11" "Looks good" "History"))
         (should (string-match-p (regexp-quote fragment) text))))
