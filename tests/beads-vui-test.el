@@ -4,6 +4,47 @@
 (require 'cl-lib)
 (require 'beads-vui)
 
+(ert-deftest beads-vui-updated-age-boundaries ()
+  (let ((now (encode-time 0 0 12 1 1 2026 t)))
+    (dolist (case '((0 "0m" beads-vui-age-minute-face)
+                    (3599 "59m" beads-vui-age-minute-face)
+                    (3600 "1h" beads-vui-age-hour-face)
+                    (86399 "23h" beads-vui-age-hour-face)
+                    (86400 "1d" beads-vui-age-day-face)
+                    (2591999 "29d" beads-vui-age-day-face)
+                    (2592000 "1mo" beads-vui-age-month-face)
+                    (31535999 "12mo" beads-vui-age-month-face)
+                    (31536000 "1y" shadow)))
+      (let ((timestamp (format-time-string
+                        "%Y-%m-%dT%H:%M:%SZ"
+                        (time-subtract now (seconds-to-time (car case))) t)))
+        (should (equal (beads-vui--updated-age timestamp now)
+                       (cons (cadr case) (caddr case))))))
+    (should (equal (beads-vui--updated-age nil now) '("?" . shadow)))
+    (should (equal (beads-vui--updated-age "invalid" now) '("?" . shadow)))
+    (should (equal (beads-vui--updated-age "2026-01-02T00:00:00Z" now)
+                   '("0m" . beads-vui-age-minute-face)))))
+
+(ert-deftest beads-vui-updated-age-is-on-right-edge ()
+  (let ((name " *beads-vui-age-test*"))
+    (unwind-protect
+        (save-window-excursion
+          (delete-other-windows)
+          (split-window-right 60)
+          (switch-to-buffer (get-buffer-create name))
+          (let ((width (window-body-width)))
+            (vui-mount (vui-component 'beads-issue-list-table
+                                      :issues '((("id" . "foo-1") ("title" . "Example")
+                                                 ("status" . "open") ("priority" . 1)))
+                                      :on-open #'ignore) name t)
+            (with-current-buffer name
+              (goto-char (point-min))
+              (forward-line 1)
+              (end-of-line)
+              (should (= (current-column) width))
+              (should (eq (char-before) ??)))))
+      (when-let* ((buffer (get-buffer name))) (kill-buffer buffer)))))
+
 (ert-deftest beads-vui-echoes-truncated-id-at-point ()
   (let ((name " *beads-vui-echo-test*") messages)
     (unwind-protect
@@ -64,6 +105,25 @@
       (when-let* ((buffer (get-buffer " *beads-vui-priority-test*")))
         (kill-buffer buffer)))))
 
+(ert-deftest beads-vui-updated-age-rendering-has-age-face ()
+  (let ((name " *beads-vui-age-face-test*"))
+    (unwind-protect
+        (progn
+          (vui-mount
+           (vui-component 'beads-issue-list-table
+                          :issues `((("id" . "foo-1")
+                                     ("title" . "Example")
+                                     ("updated_at" . ,(format-time-string
+                                                        "%Y-%m-%dT%H:%M:%SZ"
+                                                        (current-time) t))))
+                          :on-open #'ignore) name t)
+          (with-current-buffer name
+            (goto-char (point-min))
+            (search-forward "0m")
+            (should (eq (get-text-property (1- (point)) 'face)
+                        'beads-vui-age-minute-face))))
+      (when-let* ((buffer (get-buffer name))) (kill-buffer buffer)))))
+
 (ert-deftest beads-vui-list-provides-menu-and-selected-issue ()
   (let ((name " *beads-vui-menu-test*"))
     (unwind-protect
@@ -79,6 +139,28 @@
           (backward-char)
           (should (eq (key-binding (kbd "?")) #'beads-vui-list-menu))
           (should (equal (beads-edit-current-id) "foo-1")))
+      (when-let* ((buffer (get-buffer name))) (kill-buffer buffer)))))
+
+(ert-deftest beads-vui-list-direct-keys-match-list-mode ()
+  (let ((name " *beads-vui-keys-test*") created)
+    (unwind-protect
+        (with-current-buffer (get-buffer-create name)
+          (beads-vui-list-mode)
+          (vui-mount (vui-component 'beads-issue-list-table
+                                    :issues '((("id" . "foo-1")
+                                               ("title" . "Example")))
+                                    :on-open #'ignore) name t)
+          (goto-char (point-min))
+          (search-forward "foo-1")
+          (backward-char)
+          (dolist (key '("a" "o" "O" "X" "i" "p" "r" "b" "l" "/"
+                         "c" "C" "e" "x" "R"))
+            (should (eq (key-binding (kbd key))
+                        (lookup-key beads-list-mode-map (kbd key)))))
+          (cl-letf (((symbol-function 'beads-create)
+                     (lambda () (interactive) (setq created t))))
+            (call-interactively (key-binding (kbd "c")))
+            (should created)))
       (when-let* ((buffer (get-buffer name))) (kill-buffer buffer)))))
 
 (ert-deftest beads-issue-list-table-displays-and-opens-an-issue ()
@@ -100,6 +182,37 @@
             (should (equal opened "foo-1"))))
       (when-let* ((buffer (get-buffer " *beads-vui-test*")))
         (kill-buffer buffer)))))
+
+(ert-deftest beads-vui-ret-opens-the-issue-from-each-column ()
+  (let ((name " *beads-vui-row-test*") opened)
+    (unwind-protect
+        (with-current-buffer (get-buffer-create name)
+          (beads-vui-list-mode)
+          (vui-mount
+           (vui-component 'beads-issue-list-table
+                          :issues '((("id" . "foo-1") ("title" . "Example")
+                                     ("status" . "open") ("priority" . 1))
+                                    (("id" . "foo-2") ("title" . "Other")
+                                     ("status" . "closed") ("priority" . 2)))
+                          :on-open (lambda (id) (setq opened id))) name t)
+          (should-not (string-match-p "\\[foo-" (buffer-string)))
+          (dolist (text '("P1" "open" "foo-1" "Example"))
+            (goto-char (point-min))
+            (search-forward text)
+            (backward-char)
+            (setq opened nil)
+            (call-interactively (key-binding (kbd "RET")))
+            (should (equal opened "foo-1")))
+          (goto-char (point-min))
+          (search-forward "Other")
+          (backward-char)
+          (call-interactively (key-binding (kbd "RET")))
+          (should (equal opened "foo-2"))
+          (end-of-line)
+          (setq opened nil)
+          (call-interactively (key-binding (kbd "RET")))
+          (should (equal opened "foo-2")))
+      (when-let* ((buffer (get-buffer name))) (kill-buffer buffer)))))
 
 (ert-deftest beads-vui-browser-loads-and-retries-after-error ()
   (let (success failure calls)

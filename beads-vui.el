@@ -10,12 +10,68 @@
 (require 'beads-list)
 (require 'beads-show)
 (require 'beads-transient)
+(require 'iso8601)
+
+(defface beads-vui-age-minute-face
+  '((((class color) (background dark)) :foreground "#ff6b6b")
+    (((class color) (background light)) :foreground "#a40000")
+    (t :inherit error))
+  "最近更新されたissueの表示色。" :group 'beads-ui)
+
+(defface beads-vui-age-hour-face
+  '((((class color) (background dark)) :foreground "#f5a15a")
+    (((class color) (background light)) :foreground "#984800")
+    (t :inherit warning))
+  "時間単位の更新日時の表示色。" :group 'beads-ui)
+
+(defface beads-vui-age-day-face
+  '((((class color) (background dark)) :foreground "#d6b86d")
+    (((class color) (background light)) :foreground "#795e00")
+    (t :inherit warning))
+  "日単位の更新日時の表示色。" :group 'beads-ui)
+
+(defface beads-vui-age-month-face
+  '((((class color) (background dark)) :foreground "#b8aa9a")
+    (((class color) (background light)) :foreground "#6d5d50")
+    (t :inherit shadow))
+  "月単位の更新日時の表示色。" :group 'beads-ui)
+
+(defun beads-vui--updated-age (timestamp &optional now)
+  "TIMESTAMPからNOWまでの経過時間と表示faceを返す。"
+  (condition-case nil
+      (if (and (stringp timestamp) (not (string-empty-p timestamp)))
+          (let ((seconds (max 0 (float-time
+                                 (time-subtract (or now (current-time))
+                                                (parse-iso8601-time-string timestamp))))))
+            (cond
+             ((< seconds 3600) (cons (format "%dm" (floor seconds 60)) 'beads-vui-age-minute-face))
+             ((< seconds 86400) (cons (format "%dh" (floor seconds 3600)) 'beads-vui-age-hour-face))
+             ((< seconds 2592000) (cons (format "%dd" (floor seconds 86400)) 'beads-vui-age-day-face))
+             ((< seconds 31536000) (cons (format "%dmo" (floor seconds 2592000)) 'beads-vui-age-month-face))
+             (t (cons (format "%dy" (floor seconds 31536000)) 'shadow))))
+        (cons "?" 'shadow))
+    (error (cons "?" 'shadow))))
 
 (defvar-local beads-vui--refresh-function nil
   "現在の一覧を更新する関数。")
 
 (defvar-local beads-vui--last-echoed-id nil
   "直前にエコー領域へ表示したissue ID。")
+
+(defun beads-vui--open-row ()
+  "現在行のissueを開く。"
+  (interactive)
+  (let ((button (save-excursion
+                  (beginning-of-line)
+                  (next-button (point) t))))
+    (if (and button (< (button-start button) (line-end-position)))
+        (button-activate button)
+      (user-error "この行にissueはありません"))))
+
+(defvar beads-vui--table-map
+  (let ((map (make-sparse-keymap)))
+    (define-key map (kbd "RET") #'beads-vui--open-row)
+    map))
 
 (defun beads-vui--echo-truncated-id ()
   "省略されたissue IDにpointがあるとき、完全なIDを表示する。"
@@ -33,8 +89,14 @@
 (define-derived-mode beads-vui-list-mode vui-mode "Beads-Vui"
   "Major mode for a Vui Beads issue list."
   (add-hook 'post-command-hook #'beads-vui--echo-truncated-id nil t)
+  (define-key beads-vui-list-mode-map (kbd "RET") #'beads-vui--open-row)
   (define-key beads-vui-list-mode-map (kbd "?") #'beads-vui-list-menu)
   (define-key beads-vui-list-mode-map (kbd "g") #'beads-vui-list-refresh))
+
+(dolist (key '("a" "o" "O" "X" "i" "p" "r" "b" "l" "/"
+               "c" "C" "e" "x" "R"))
+  (define-key beads-vui-list-mode-map (kbd key)
+              (lookup-key beads-list-mode-map (kbd key))))
 
 (defun beads-vui-list-refresh ()
   "Refresh the current Vui issue list."
@@ -49,7 +111,7 @@
   "Open the command menu for a Vui Beads issue list."
   [["Current list"
     ("g" "Refresh" beads-vui-list-refresh)
-    ("RET" "Open issue at point" push-button)
+    ("RET" "Open issue at point" beads-vui--open-row)
     ("a" "All issues" beads-list-all)
     ("O" "Open" beads-list-open)
     ("i" "In progress" beads-list-in-progress)
@@ -82,24 +144,31 @@
   :render
   (if (null issues)
       (vui-text "No issues")
-    (vui-table
-     :columns '((:header "P" :width 2 :truncate t)
-                (:header "Status" :width 12)
-                (:header "ID" :width 12 :truncate t)
-                (:header "Title" :min-width 20 :grow t))
+    (vui-region :keymap beads-vui--table-map
+     (vui-table
+     :columns `((:header "P" :width 2 :grow t :truncate t)
+                (:header "Status" :width 12 :grow t :truncate t)
+                (:header "ID" :width 12 :grow t :truncate t)
+                (:header "Title" :width ,(max 5 (- (window-body-width
+                                                      (or (get-buffer-window (current-buffer) t)
+                                                          (selected-window))) 36)) :grow t :truncate t)
+                (:header "Upd" :width 6 :grow t :align :right))
      :rows
      (mapcar
       (lambda (issue)
         (let ((id (beads-object-get issue 'id))
-              (priority (beads-list--priority-string issue)))
+              (priority (beads-list--priority-string issue))
+              (age (beads-vui--updated-age (beads-object-get issue 'updated_at))))
           (list (vui-text priority :face (get-text-property 0 'face priority))
                 (format "%s" (or (beads-object-get issue 'status) ""))
                 (vui-button (format "%s" id)
                   :key id
+                  :no-decoration t
                   :help-echo (format "%s" id)
                   :on-click (lambda () (funcall on-open id)))
-                (format "%s" (or (beads-object-get issue 'title) "")))))
-      issues))))
+                (format "%s" (or (beads-object-get issue 'title) ""))
+                (vui-text (car age) :face (cdr age)))))
+      issues)))))
 
 (vui-defcomponent beads-issue-list (workspace)
   :state ((issues nil) (loading t) (loaded nil) (error-message nil))
