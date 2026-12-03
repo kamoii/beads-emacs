@@ -223,6 +223,7 @@
                 (vui-button (format "%s" id)
                   :key id
                   :no-decoration t
+                  :face '(:inherit link :underline nil)
                   :help-echo (format "%s" id)
                   :on-click (lambda () (funcall on-open id)))
                 (format "%s" (or (beads-object-get issue 'title) ""))
@@ -435,12 +436,12 @@
                    (vui-text (format "%s/%s" (if loaded (length shown) "—")
                                      (if loaded total "—")) :face 'beads-muted-face)
                    (vui-button (concat "Filter: " (beads-vui--filter-text filter))
-                     :no-decoration t :on-click (lambda ()
+                     :no-decoration t :face '(:inherit link :underline nil) :on-click (lambda ()
                                                  (setq-local beads-vui--filter filter
                                                              beads-vui--set-filter set-filter)
                                                  (beads-vui-filter-menu)))
                    (vui-button (concat "Sort: " (beads-vui--sort-text sort))
-                     :no-decoration t :on-click (lambda ()
+                     :no-decoration t :face '(:inherit link :underline nil) :on-click (lambda ()
                                                  (setq-local beads-vui--sort sort
                                                              beads-vui--set-sort set-sort)
                                                  (beads-vui-sort-menu))))
@@ -541,7 +542,7 @@
           (vui-hstack :spacing 1
                       (vui-text "  •")
                       (vui-button (if (string-empty-p title) id (concat id "  " title))
-                        :key id :no-decoration t :face 'beads-issue-id-face
+                        :key id :no-decoration t :face '(:inherit beads-issue-id-face :underline nil)
                         :on-click (lambda () (funcall on-open id)))
                       (unless (string-empty-p type)
                         (vui-text (format "[%s]" type) :face 'beads-muted-face)))))
@@ -554,7 +555,8 @@
     (vui-vstack
      (vui-text (beads-show--string (beads-object-get issue 'title))
                :face '(:height 1.35 :weight bold))
-     (vui-text (beads-show--string (beads-object-get issue 'id)) :face 'beads-issue-id-face)
+     (vui-text (beads-show--string (beads-object-get issue 'id))
+               :face '(:inherit beads-issue-id-face :underline nil))
      (vui-text "")
      (beads-vui--detail-field "Status" status (beads-show--status-face status))
      (beads-vui--detail-field "Priority" (let ((p (beads-object-get issue 'priority)))
