@@ -21,6 +21,7 @@
 (require 'beads-core)
 
 (defvar org-time-was-given nil)
+(defvar org-read-date-final-answer nil)
 
 (declare-function beads-list-refresh "beads-list" ())
 (declare-function beads-show-refresh "beads-show" ())
@@ -57,6 +58,7 @@
 (defun beads-edit--read-due (&optional current)
   "Org形式で締切を読み、CURRENTがあれば初期値に使う。"
   (let* ((org-time-was-given nil)
+         (org-read-date-final-answer nil)
          (calendar-split-width-threshold nil)
          (display-buffer-alist
           (cons `(,(concat "\\`" (regexp-quote calendar-buffer) "\\'")
@@ -65,10 +67,10 @@
                 display-buffer-alist))
          (existing (and (stringp current) (not (string-empty-p current))
                         (ignore-errors (parse-iso8601-time-string current))))
-         (default-input (and existing (format-time-string "%Y-%m-%d %H:%M" existing)))
-         (value (org-read-date nil nil nil "Due:" existing default-input)))
+         (value (org-read-date nil nil nil "Due:" existing)))
     (cond
-     ((and default-input (equal value default-input)) current)
+     ((and existing (stringp org-read-date-final-answer)
+           (string-empty-p (string-trim org-read-date-final-answer))) current)
      ((string-match "\\`\\([0-9-]+\\) \\([0-9][0-9]:[0-9][0-9]\\)\\'" value)
       (let ((beads-edit-default-due-time (match-string 2 value)))
         (beads-edit--due-value (match-string 1 value))))
