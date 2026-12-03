@@ -232,8 +232,169 @@
                           :help-echo updated-time :beads-updated-time updated-time))))
       issues)))))
 
+(defconst beads-vui--default-sort '((priority . asc) (created_at . desc) (id . asc))
+  "一覧の初期ソート条件。")
+
+(defvar-local beads-vui--filter nil)
+(defvar-local beads-vui--sort beads-vui--default-sort)
+(defvar-local beads-vui--set-filter nil)
+(defvar-local beads-vui--set-sort nil)
+
+(defun beads-vui--filter-text (filter)
+  "FILTERの状態を表示する。"
+  (let ((status (plist-get filter :status)) (text (plist-get filter :text)))
+    (if (or status text)
+        (string-join (delq nil (list (and status (concat "status=" status))
+                                     (and text (format "text=%S" text)))) ", ")
+      "all")))
+
+(defun beads-vui--sort-text (sort)
+  "SORTの状態を表示する。"
+  (mapconcat (lambda (item)
+               (format "%s %s" (pcase (car item)
+                                 ('created_at "created") ('updated_at "updated")
+                                 ('due_at "due") (_ (symbol-name (car item))))
+                       (if (eq (cdr item) 'asc) "↑" "↓")))
+             (if (assq 'id sort) sort (append sort '((id . asc)))) ", "))
+
+(defun beads-vui--sort-value (issue field)
+  "ISSUEのFIELDを比較可能な値に変換する。"
+  (let ((value (beads-object-get issue field)))
+    (cond ((memq field '(due_at created_at updated_at))
+           (and (stringp value) (not (string-empty-p value))
+                (ignore-errors (float-time (parse-iso8601-time-string value)))))
+          ((eq field 'priority) (and (numberp value) value))
+          ((and (stringp value) (not (string-empty-p value))) (downcase value)))))
+
+(defun beads-vui--sort-before-p (a b sort)
+  "AがBより前にあるかSORTに従って判定する。"
+  (catch 'result
+    (dolist (entry sort)
+      (let ((x (beads-vui--sort-value a (car entry)))
+            (y (beads-vui--sort-value b (car entry))))
+        (cond ((and (null x) y) (throw 'result nil))
+              ((and x (null y)) (throw 'result t))
+              ((and x y (not (equal x y)))
+               (let ((less (if (numberp x) (< x y) (string-lessp x y))))
+                 (throw 'result (if (eq (cdr entry) 'asc) less (not less))))))))
+    (string-lessp (or (beads-object-get a 'id) "")
+                  (or (beads-object-get b 'id) ""))))
+
+(defun beads-vui--filter-issues (issues filter)
+  "ISSUESをFILTERで絞り込む。"
+  (let ((status (plist-get filter :status)) (text (plist-get filter :text)))
+    (seq-filter
+     (lambda (issue)
+       (and (or (null status) (equal status (beads-object-get issue 'status)))
+            (or (null text)
+                (seq-some (lambda (field)
+                            (let ((value (beads-object-get issue field)))
+                              (and (stringp value)
+                                   (string-match-p (regexp-quote (downcase text))
+                                                   (downcase value)))))
+                          '(id title description notes design acceptance_criteria)))))
+     issues)))
+
+(defun beads-vui--set-filter-value (filter)
+  "FILTERを現在の一覧に設定する。"
+  (setq beads-vui--filter filter)
+  (funcall beads-vui--set-filter filter))
+
+(defun beads-vui--set-sort-value (sort)
+  "SORTを現在の一覧に設定する。"
+  (setq beads-vui--sort sort)
+  (funcall beads-vui--set-sort sort))
+
+(defun beads-vui-filter-status ()
+  "状態による絞り込みを設定する。"
+  (interactive)
+  (let ((status (completing-read "Status (empty for all): "
+                                 '("open" "in_progress" "blocked" "deferred" "closed") nil nil)))
+    (beads-vui--set-filter-value (plist-put (copy-sequence beads-vui--filter) :status
+                                           (unless (string-empty-p status) status)))))
+
+(defun beads-vui-filter-text ()
+  "本文属性に含まれる文字列で絞り込む。コメントは含まれない。"
+  (interactive)
+  (let ((text (read-string "Text (ID/title/description/notes/design/acceptance; empty clears): "
+                           (plist-get beads-vui--filter :text))))
+    (beads-vui--set-filter-value (plist-put (copy-sequence beads-vui--filter) :text
+                                           (unless (string-empty-p text) text)))))
+
+(defun beads-vui-filter-clear ()
+  "絞り込みを解除する。"
+  (interactive)
+  (beads-vui--set-filter-value nil))
+
+(transient-define-prefix beads-vui-filter-menu ()
+  "一覧の絞り込みを編集する。"
+  [["Filter"
+    ("s" "Status" beads-vui-filter-status)
+    ("t" "Text fields (excluding comments)" beads-vui-filter-text)
+    ("c" "Clear filters" beads-vui-filter-clear)]])
+
+(defun beads-vui-sort-add ()
+  "ソート条件を末尾に追加する。"
+  (interactive)
+  (let* ((field (intern (completing-read "Sort field: "
+                                         '("priority" "status" "id" "title" "due_at" "updated_at" "created_at") nil t)))
+         (direction (intern (completing-read "Direction: " '("asc" "desc") nil t nil nil "asc"))))
+    (beads-vui--set-sort-value
+     (append (assq-delete-all field (copy-sequence beads-vui--sort))
+             (list (cons field direction))))))
+
+(defun beads-vui-sort-remove ()
+  "ソート条件を削除する。"
+  (interactive)
+  (let ((field (intern (completing-read "Remove sort field: "
+                                        (mapcar (lambda (x) (symbol-name (car x))) beads-vui--sort) nil t))))
+    (beads-vui--set-sort-value (assq-delete-all field (copy-sequence beads-vui--sort)))))
+
+(defun beads-vui-sort-clear ()
+  "ソート条件をすべて削除する。"
+  (interactive)
+  (beads-vui--set-sort-value nil))
+
+(defun beads-vui-sort-reverse ()
+  "選択したソート条件の方向を切り替える。"
+  (interactive)
+  (let* ((field (intern (completing-read "Reverse sort field: "
+                                         (mapcar (lambda (x) (symbol-name (car x))) beads-vui--sort) nil t)))
+         (sort (mapcar (lambda (entry)
+                         (if (eq (car entry) field)
+                             (cons field (if (eq (cdr entry) 'asc) 'desc 'asc))
+                           entry)) beads-vui--sort)))
+    (beads-vui--set-sort-value sort)))
+
+(defun beads-vui-sort-move-up ()
+  "選択したソート条件を一つ上へ移す。"
+  (interactive)
+  (let* ((field (intern (completing-read "Move up sort field: "
+                                         (mapcar (lambda (x) (symbol-name (car x))) beads-vui--sort) nil t)))
+         (sort (copy-sequence beads-vui--sort))
+         (pos (cl-position field sort :key #'car)))
+    (when (and pos (> pos 0))
+      (cl-rotatef (nth (1- pos) sort) (nth pos sort)))
+    (beads-vui--set-sort-value sort)))
+
+(defun beads-vui-sort-reset ()
+  "既定のソート条件に戻す。"
+  (interactive)
+  (beads-vui--set-sort-value beads-vui--default-sort))
+
+(transient-define-prefix beads-vui-sort-menu ()
+  "一覧のソート条件を編集する。"
+  [["Sort (added in priority order)"
+    ("a" "Add or move field" beads-vui-sort-add)
+    ("d" "Remove field" beads-vui-sort-remove)
+    ("u" "Move field up" beads-vui-sort-move-up)
+    ("r" "Reverse field" beads-vui-sort-reverse)
+    ("c" "Clear all" beads-vui-sort-clear)
+    ("0" "Reset" beads-vui-sort-reset)]])
+
 (vui-defcomponent beads-issue-list (workspace)
-  :state ((issues nil) (total nil) (loading t) (loaded nil) (error-message nil))
+  :state ((issues nil) (total nil) (loading t) (loaded nil) (error-message nil)
+          (filter nil) (sort beads-vui--default-sort))
   :render
   (let* ((on-success
           (vui-async-callback (json)
@@ -259,20 +420,36 @@
     (vui-use-effect (workspace)
       (when (derived-mode-p 'beads-vui-list-mode)
         (setq-local beads-vui--refresh-function
-                    (vui-with-async-context (funcall refresh))))
+                    (vui-with-async-context (funcall refresh))
+                    beads-vui--set-filter (vui-async-callback (value) (vui-set-state :filter value))
+                    beads-vui--set-sort (vui-async-callback (value) (vui-set-state :sort value))))
       (funcall refresh)
       nil)
-    (vui-vstack
-     (vui-text (format "%s/%s  Filter: all  Sort: priority ↑, created ↓, ID ↑"
-                       (if loaded (length issues) "—")
-                       (if loaded total "—"))
-               :face 'beads-muted-face)
-     (when error-message (vui-text error-message :face 'error))
-     (if (and loading (not loaded))
-         (vui-text "Loading issues...")
-       (vui-component 'beads-issue-list-table
-                      :issues issues
-                      :on-open (lambda (id) (beads-vui-show id workspace)))))))
+    (let* ((set-filter (vui-async-callback (value) (vui-set-state :filter value)))
+           (set-sort (vui-async-callback (value) (vui-set-state :sort value)))
+           (filtered (beads-vui--filter-issues issues filter))
+           (shown (sort (copy-sequence filtered)
+                        (lambda (a b) (beads-vui--sort-before-p a b sort)))))
+      (vui-vstack
+       (vui-hstack :spacing 2
+                   (vui-text (format "%s/%s" (if loaded (length shown) "—")
+                                     (if loaded total "—")) :face 'beads-muted-face)
+                   (vui-button (concat "Filter: " (beads-vui--filter-text filter))
+                     :no-decoration t :on-click (lambda ()
+                                                 (setq-local beads-vui--filter filter
+                                                             beads-vui--set-filter set-filter)
+                                                 (beads-vui-filter-menu)))
+                   (vui-button (concat "Sort: " (beads-vui--sort-text sort))
+                     :no-decoration t :on-click (lambda ()
+                                                 (setq-local beads-vui--sort sort
+                                                             beads-vui--set-sort set-sort)
+                                                 (beads-vui-sort-menu))))
+       (when error-message (vui-text error-message :face 'error))
+       (if (and loading (not loaded))
+           (vui-text "Loading issues...")
+         (vui-component 'beads-issue-list-table
+                        :issues shown
+                        :on-open (lambda (id) (beads-vui-show id workspace))))))))
 
 ;;;###autoload
 (defun beads-vui-list (&optional directory)
