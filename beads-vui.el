@@ -64,6 +64,10 @@
                   (format-time-string "%H:%M:%S" time))))
     (error nil)))
 
+(defun beads-vui--detail-time (timestamp)
+  "TIMESTAMPをローカル時刻で表示し、変換できなければ元の値を返す。"
+  (or (beads-vui--updated-time timestamp) timestamp))
+
 (defun beads-vui--due-display (timestamp status &optional now)
   "TIMESTAMPまでの残り時間とSTATUSに応じたfaceを返す。"
   (condition-case nil
@@ -375,9 +379,10 @@
      (beads-vui--detail-field "Type" (beads-object-get issue 'issue_type))
      (beads-vui--detail-field "Assignee" (beads-object-get issue 'assignee))
      (beads-vui--detail-field "Owner" (beads-object-get issue 'owner))
-     (beads-vui--detail-field "Due" (beads-object-get issue 'due_at))
-     (beads-vui--detail-field "Deferred until" (or (beads-object-get issue 'defer_until)
-                                                    (beads-object-get issue 'deferred_until)))
+     (beads-vui--detail-field "Due" (beads-vui--detail-time (beads-object-get issue 'due_at)))
+     (beads-vui--detail-field "Deferred until" (beads-vui--detail-time
+                                                  (or (beads-object-get issue 'defer_until)
+                                                      (beads-object-get issue 'deferred_until))))
      (when labels (beads-vui--detail-field "Labels" (mapconcat #'beads-show--string labels ", ")))
      (beads-vui--detail-section "Description" (beads-object-get issue 'description))
      (beads-vui--detail-section "Acceptance criteria" (beads-object-get issue 'acceptance_criteria))
@@ -391,16 +396,16 @@
                              (vui-text (format "%s  %s  %s"
                                                (or (beads-object-get comment 'author)
                                                    (beads-object-get comment 'created_by) "unknown")
-                                               (or (beads-object-get comment 'created_at) "")
+                                               (or (beads-vui--detail-time (beads-object-get comment 'created_at)) "")
                                                (or (beads-object-get comment 'text)
                                                    (beads-object-get comment 'content)
                                                    (beads-object-get comment 'body) ""))))
                            comments)))
      (vui-text "")
      (vui-text "History" :face 'beads-section-heading-face)
-     (beads-vui--detail-field "Created" (beads-object-get issue 'created_at))
-     (beads-vui--detail-field "Updated" (beads-object-get issue 'updated_at))
-     (beads-vui--detail-field "Closed" (beads-object-get issue 'closed_at)))))
+     (beads-vui--detail-field "Created" (beads-vui--detail-time (beads-object-get issue 'created_at)))
+     (beads-vui--detail-field "Updated" (beads-vui--detail-time (beads-object-get issue 'updated_at)))
+     (beads-vui--detail-field "Closed" (beads-vui--detail-time (beads-object-get issue 'closed_at))))))
 
 (vui-defcomponent beads-issue-detail (workspace id)
   :state ((issue nil) (loaded nil) (error-message nil))

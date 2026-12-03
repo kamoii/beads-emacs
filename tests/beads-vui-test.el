@@ -4,6 +4,29 @@
 (require 'cl-lib)
 (require 'beads-vui)
 
+(ert-deftest beads-vui-detail-renders-local-dates ()
+  (let* ((name " *beads-vui-detail-dates*")
+         (timestamp (format-time-string "%Y-%m-%dT%H:%M:%SZ"
+                                        (encode-time 4 44 14 7 10 2026) t))
+         (issue `(("id" . "foo-1") ("title" . "Example")
+                  ("due_at" . ,timestamp) ("defer_until" . ,timestamp)
+                  ("created_at" . ,timestamp) ("updated_at" . ,timestamp)
+                  ("closed_at" . "invalid-date")
+                  ("comments" . ((("author" . "Alice") ("text" . "hello")
+                                    ("created_at" . ,timestamp)))))))
+    (unwind-protect
+        (progn
+          (vui-mount (vui-component 'beads-issue-detail-view :issue issue :on-open #'ignore)
+                     name t)
+          (with-current-buffer name
+            (let ((text (buffer-substring-no-properties (point-min) (point-max))))
+              (dolist (label '("Due" "Deferred until" "Created" "Updated"))
+                (should (string-match-p
+                         (regexp-quote (concat label ": 2026/10/07(水) 14:44:04")) text)))
+              (should (string-match-p (regexp-quote "Alice  2026/10/07(水) 14:44:04  hello") text))
+              (should (string-match-p (regexp-quote "Closed: invalid-date") text)))))
+      (when-let* ((buffer (get-buffer name))) (kill-buffer buffer)))))
+
 (ert-deftest beads-vui-due-display-boundaries ()
   (let ((now (encode-time 0 0 12 1 1 2026 t)))
     (dolist (case '((-86400 "-1d" beads-vui-age-minute-face)
