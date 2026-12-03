@@ -64,6 +64,31 @@
                   (format-time-string "%H:%M:%S" time))))
     (error nil)))
 
+(defun beads-vui--due-display (timestamp status &optional now)
+  "TIMESTAMPまでの残り時間とSTATUSに応じたfaceを返す。"
+  (condition-case nil
+      (if (and (stringp timestamp) (not (string-empty-p timestamp)))
+          (let* ((seconds (float-time (time-subtract
+                                       (parse-iso8601-time-string timestamp)
+                                       (or now (current-time)))))
+                 (elapsed (abs seconds))
+                 (unit (cond ((< elapsed 3600) 60)
+                             ((< elapsed 86400) 3600)
+                             (t 86400)))
+                 (suffix (cond ((= unit 60) "m")
+                               ((= unit 3600) "h")
+                               (t "d")))
+                 (face (cond ((equal status "closed") 'shadow)
+                             ((< seconds 0) 'beads-vui-age-minute-face)
+                             ((< seconds 86400) 'beads-vui-age-hour-face)
+                             ((< seconds 604800) 'beads-vui-age-day-face)
+                             (t 'shadow))))
+            (cons (format "%s%d%s" (if (< seconds 0) "-" "")
+                          (floor elapsed unit) suffix)
+                  face))
+        (cons "—" 'shadow))
+    (error (cons "?" 'shadow))))
+
 (defvar-local beads-vui--refresh-function nil
   "現在の一覧を更新する関数。")
 
@@ -74,7 +99,7 @@
   "直前にエコー領域へ表示した更新日時。")
 
 (defun beads-vui--echo-updated-time ()
-  "ポイント上の更新日時をエコー領域に表示する。"
+  "ポイント上の日時をエコー領域に表示する。"
   (let ((time (get-text-property (point) 'beads-updated-time)))
     (if time
         (unless (equal time beads-vui--last-echoed-time)
@@ -176,7 +201,8 @@
                 (:header "ID" :width 12 :grow t :truncate t)
                 (:header "Title" :width ,(max 5 (- (window-body-width
                                                       (or (get-buffer-window (current-buffer) t)
-                                                          (selected-window))) 36)) :grow t :truncate t)
+                                                          (selected-window))) 44)) :grow t :truncate t)
+                (:header "    Due" :width 7 :grow t :truncate t :align :right)
                 (:header "   Upd" :width 6 :grow t :align :right))
      :rows
      (mapcar
@@ -184,6 +210,9 @@
         (let ((id (beads-object-get issue 'id))
               (priority (beads-list--priority-string issue))
               (age (beads-vui--updated-age (beads-object-get issue 'updated_at)))
+              (due (beads-vui--due-display (beads-object-get issue 'due_at)
+                                            (beads-object-get issue 'status)))
+              (due-time (beads-vui--updated-time (beads-object-get issue 'due_at)))
               (updated-time (beads-vui--updated-time (beads-object-get issue 'updated_at))))
           (list (vui-text priority :face (get-text-property 0 'face priority))
                 (format "%s" (or (beads-object-get issue 'status) ""))
@@ -193,6 +222,8 @@
                   :help-echo (format "%s" id)
                   :on-click (lambda () (funcall on-open id)))
                 (format "%s" (or (beads-object-get issue 'title) ""))
+                (vui-text (car due) :face (cdr due)
+                          :help-echo due-time :beads-updated-time due-time)
                 (vui-text (car age) :face (cdr age)
                           :help-echo updated-time :beads-updated-time updated-time))))
       issues)))))
