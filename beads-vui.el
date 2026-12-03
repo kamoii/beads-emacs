@@ -52,11 +52,35 @@
         (cons "?" 'shadow))
     (error (cons "?" 'shadow))))
 
+(defun beads-vui--updated-time (timestamp)
+  "TIMESTAMPをローカル時刻の曜日付き文字列に変換する。"
+  (condition-case nil
+      (when (and (stringp timestamp) (not (string-empty-p timestamp)))
+        (let* ((time (parse-iso8601-time-string timestamp))
+               (weekday (nth 6 (decode-time time))))
+          (format "%s(%s) %s"
+                  (format-time-string "%Y/%m/%d" time)
+                  (aref ["日" "月" "火" "水" "木" "金" "土"] weekday)
+                  (format-time-string "%H:%M:%S" time))))
+    (error nil)))
+
 (defvar-local beads-vui--refresh-function nil
   "現在の一覧を更新する関数。")
 
 (defvar-local beads-vui--last-echoed-id nil
   "直前にエコー領域へ表示したissue ID。")
+
+(defvar-local beads-vui--last-echoed-time nil
+  "直前にエコー領域へ表示した更新日時。")
+
+(defun beads-vui--echo-updated-time ()
+  "ポイント上の更新日時をエコー領域に表示する。"
+  (let ((time (get-text-property (point) 'beads-updated-time)))
+    (if time
+        (unless (equal time beads-vui--last-echoed-time)
+          (setq beads-vui--last-echoed-time time)
+          (message "%s" time))
+      (setq beads-vui--last-echoed-time nil))))
 
 (defun beads-vui--open-row ()
   "現在行のissueを開く。"
@@ -89,6 +113,7 @@
 (define-derived-mode beads-vui-list-mode vui-mode "Beads-Vui"
   "Major mode for a Vui Beads issue list."
   (add-hook 'post-command-hook #'beads-vui--echo-truncated-id nil t)
+  (add-hook 'post-command-hook #'beads-vui--echo-updated-time nil t)
   (define-key beads-vui-list-mode-map (kbd "RET") #'beads-vui--open-row)
   (define-key beads-vui-list-mode-map (kbd "?") #'beads-vui-list-menu)
   (define-key beads-vui-list-mode-map (kbd "g") #'beads-vui-list-refresh))
@@ -158,7 +183,8 @@
       (lambda (issue)
         (let ((id (beads-object-get issue 'id))
               (priority (beads-list--priority-string issue))
-              (age (beads-vui--updated-age (beads-object-get issue 'updated_at))))
+              (age (beads-vui--updated-age (beads-object-get issue 'updated_at)))
+              (updated-time (beads-vui--updated-time (beads-object-get issue 'updated_at))))
           (list (vui-text priority :face (get-text-property 0 'face priority))
                 (format "%s" (or (beads-object-get issue 'status) ""))
                 (vui-button (format "%s" id)
@@ -167,7 +193,8 @@
                   :help-echo (format "%s" id)
                   :on-click (lambda () (funcall on-open id)))
                 (format "%s" (or (beads-object-get issue 'title) ""))
-                (vui-text (car age) :face (cdr age)))))
+                (vui-text (car age) :face (cdr age)
+                          :help-echo updated-time :beads-updated-time updated-time))))
       issues)))))
 
 (vui-defcomponent beads-issue-list (workspace)

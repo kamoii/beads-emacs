@@ -69,6 +69,33 @@
             (should (= (length messages) 1))))
       (when-let* ((buffer (get-buffer name))) (kill-buffer buffer)))))
 
+(ert-deftest beads-vui-updated-time-tooltip-and-echo ()
+  (let* ((name " *beads-vui-time-test*")
+         (timestamp (format-time-string "%Y-%m-%dT%H:%M:%S%z"
+                                        (encode-time 4 44 14 7 10 2026)))
+         (expected "2026/10/07(水) 14:44:04")
+         messages)
+    (unwind-protect
+        (with-current-buffer (get-buffer-create name)
+          (beads-vui-list-mode)
+          (vui-mount (vui-component 'beads-issue-list-table
+                                    :issues `((("id" . "foo-1")
+                                               ("updated_at" . ,timestamp)))
+                                    :on-open #'ignore) name t)
+          (goto-char (point-min))
+          (forward-line 1)
+          (end-of-line)
+          (backward-char)
+          (should (equal (get-text-property (point) 'help-echo) expected))
+          (cl-letf (((symbol-function 'message)
+                     (lambda (fmt &rest args)
+                       (push (apply #'format fmt args) messages))))
+            (beads-vui--echo-updated-time)
+            (beads-vui--echo-updated-time)
+            (should (equal messages (list expected))))
+          (should-not (beads-vui--updated-time "invalid")))
+      (when-let* ((buffer (get-buffer name))) (kill-buffer buffer)))))
+
 (ert-deftest beads-issue-list-table-uses-compact-columns-and-priority-faces ()
   (let ((issues (cl-loop for priority from 0 to 4
                          collect `(("id" . ,(format "long-issue-identifier-%s" priority))
