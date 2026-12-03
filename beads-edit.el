@@ -57,6 +57,12 @@
 (defun beads-edit--read-due (&optional current)
   "Org形式で締切を読み、CURRENTがあれば初期値に使う。"
   (let* ((org-time-was-given nil)
+         (calendar-split-width-threshold nil)
+         (display-buffer-alist
+          (cons `(,(concat "\\`" (regexp-quote calendar-buffer) "\\'")
+                  (display-buffer-in-side-window)
+                  (side . bottom))
+                display-buffer-alist))
          (existing (and (stringp current) (not (string-empty-p current))
                         (ignore-errors (parse-iso8601-time-string current))))
          (default-input (and existing (format-time-string "%Y-%m-%d %H:%M" existing)))

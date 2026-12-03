@@ -138,6 +138,30 @@
          (should (equal selected '(10 3 2030)))
          (should (equal (nth 3 (car call)) original)))))))
 
+(ert-deftest beads-edit-due-displays-calendar-at-bottom ()
+  (save-window-excursion
+    (delete-other-windows)
+    (let* ((org-read-date-popup-calendar t)
+           (original-window (selected-window))
+           (original-buffer (window-buffer original-window))
+           (other-window (split-window-right))
+           (other-buffer (get-buffer-create " *beads-calendar-other*"))
+           (display-buffer-alist '((".*Calendar.*" display-buffer-same-window)))
+           calendar-window)
+      (unwind-protect
+          (progn
+            (set-window-buffer other-window other-buffer)
+            (cl-letf (((symbol-function 'read-string)
+                       (lambda (_prompt input &rest _)
+                         (setq calendar-window (get-buffer-window calendar-buffer))
+                         (should (eq (window-parameter calendar-window 'window-side) 'bottom))
+                         (should (eq (window-buffer other-window) other-buffer))
+                         (should (eq (window-buffer original-window) original-buffer))
+                         input)))
+              (beads-edit--read-due "2030-10-03T08:00:37Z"))
+            (should (window-live-p original-window)))
+        (kill-buffer other-buffer)))))
+
 (ert-deftest beads-edit-claim-reopen-and-undefer-build-exact-commands ()
   (beads-test-with-workspace
    (let ((claim (beads-edit-test--capture-mutation captured
