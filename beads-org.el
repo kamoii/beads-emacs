@@ -23,7 +23,7 @@
 ;;;###autoload
 (defun beads-org-store-link ()
   "Store a link to the issue in the current detail buffer."
-  (when (and (derived-mode-p 'beads-show-mode)
+  (when (and (derived-mode-p 'beads-show-mode 'beads-vui-show-mode)
              beads-show-id beads-workspace)
     (let* ((workspace (url-hexify-string
                        (encode-coding-string beads-workspace 'utf-8)))

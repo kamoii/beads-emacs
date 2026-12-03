@@ -262,7 +262,7 @@
          (vui-text "Loading issues...")
        (vui-component 'beads-issue-list-table
                       :issues issues
-                      :on-open (lambda (id) (beads-show id workspace)))))))
+                      :on-open (lambda (id) (beads-vui-show id workspace)))))))
 
 ;;;###autoload
 (defun beads-vui-list (&optional directory)
@@ -278,6 +278,188 @@
     (vui-mount (vui-component 'beads-issue-list :workspace workspace)
                name)
     (get-buffer name)))
+
+
+(defvar-local beads-vui-show--refresh-function nil
+  "現在のissueを更新する関数。")
+
+(define-derived-mode beads-vui-show-mode vui-mode "Beads-Vui-Issue"
+  "Major mode for a Vui Beads issue detail buffer."
+  (setq-local truncate-lines nil word-wrap t)
+  (visual-line-mode 1)
+  (setq-local revert-buffer-function (lambda (&rest _) (beads-vui-show-refresh))))
+
+(dolist (key '("e" "C" "x" "R" "d" "c" "l a" "l r" "D a" "D r"))
+  (define-key beads-vui-show-mode-map (kbd key)
+              (lookup-key beads-show-mode-map (kbd key))))
+(define-key beads-vui-show-mode-map (kbd "g") #'beads-vui-show-refresh)
+(define-key beads-vui-show-mode-map (kbd "?") #'beads-vui-show-menu)
+
+(transient-define-prefix beads-vui-show-menu ()
+  "Open the command menu for a Vui issue."
+  [["Current issue"
+    ("g" "Refresh" beads-vui-show-refresh)
+    ("e" "Update" beads-update)
+    ("C" "Claim" beads-claim)
+    ("x" "Close" beads-close)
+    ("R" "Reopen" beads-reopen)
+    ("d" "Defer" beads-defer)
+    ("c" "Comment" beads-add-comment)]
+   ["Labels and dependencies"
+    ("l a" "Add label" beads-add-label)
+    ("l r" "Remove label" beads-remove-label)
+    ("D a" "Add dependency" beads-add-dependency)
+    ("D r" "Remove dependency" beads-remove-dependency)]
+   ["Browse and analyze"
+    ("s" "Show issue" beads-vui-show)
+    ("w" "Why blocked?" beads-why-blocked)
+    ("t" "Triage" beads-triage)
+    ("n" "Next recommendation" beads-next)
+    ("p" "Plan" beads-plan)]])
+
+(defun beads-vui-show-refresh ()
+  "現在表示中のissueを更新する。"
+  (interactive)
+  (unless beads-vui-show--refresh-function
+    (user-error "Beads Vui issue is not ready"))
+  (funcall beads-vui-show--refresh-function))
+
+(defun beads-vui--detail-field (label value &optional face)
+  "LABELとVALUEの表示を返す。FACEは値の表示に使う。"
+  (let ((value (beads-show--string value)))
+    (unless (string-empty-p value)
+      (vui-hstack :spacing 1
+                  (vui-text (concat label ":") :face 'bold)
+                  (vui-text value :face face)))))
+
+(defun beads-vui--detail-section (heading value)
+  "HEADINGとVALUEの表示を返す。"
+  (let ((value (beads-show--string value)))
+    (unless (string-empty-p value)
+      (vui-vstack (vui-text "")
+                  (vui-text heading :face 'beads-section-heading-face)
+                  (vui-text value)))))
+
+(defun beads-vui--detail-relations (heading relations on-open)
+  "HEADINGとRELATIONSを表示し、選択時にON-OPENを呼ぶ。"
+  (when relations
+    (vui-vstack
+     (vui-text "")
+     (vui-text heading :face 'beads-section-heading-face)
+     (mapcar
+      (lambda (relation)
+        (let* ((id (beads-show--string (beads-object-get relation 'id)))
+               (title (beads-show--string (beads-object-get relation 'title)))
+               (type (beads-show--string (beads-object-get relation 'dependency_type))))
+          (vui-hstack :spacing 1
+                      (vui-text "  •")
+                      (vui-button (if (string-empty-p title) id (concat id "  " title))
+                        :key id :no-decoration t :face 'beads-issue-id-face
+                        :on-click (lambda () (funcall on-open id)))
+                      (unless (string-empty-p type)
+                        (vui-text (format "[%s]" type) :face 'beads-muted-face)))))
+      relations))))
+
+(vui-defcomponent beads-issue-detail-view (issue on-open)
+  :render
+  (let ((status (beads-object-get issue 'status))
+        (labels (beads-object-get issue 'labels)))
+    (vui-vstack
+     (vui-text (beads-show--string (beads-object-get issue 'title))
+               :face '(:height 1.35 :weight bold))
+     (vui-text (beads-show--string (beads-object-get issue 'id)) :face 'beads-issue-id-face)
+     (vui-text "")
+     (beads-vui--detail-field "Status" status (beads-show--status-face status))
+     (beads-vui--detail-field "Priority" (let ((p (beads-object-get issue 'priority)))
+                                            (and p (format "P%s" p))))
+     (beads-vui--detail-field "Type" (beads-object-get issue 'issue_type))
+     (beads-vui--detail-field "Assignee" (beads-object-get issue 'assignee))
+     (beads-vui--detail-field "Owner" (beads-object-get issue 'owner))
+     (beads-vui--detail-field "Due" (beads-object-get issue 'due_at))
+     (beads-vui--detail-field "Deferred until" (or (beads-object-get issue 'defer_until)
+                                                    (beads-object-get issue 'deferred_until)))
+     (when labels (beads-vui--detail-field "Labels" (mapconcat #'beads-show--string labels ", ")))
+     (beads-vui--detail-section "Description" (beads-object-get issue 'description))
+     (beads-vui--detail-section "Acceptance criteria" (beads-object-get issue 'acceptance_criteria))
+     (beads-vui--detail-section "Design" (beads-object-get issue 'design))
+     (beads-vui--detail-section "Notes" (beads-object-get issue 'notes))
+     (beads-vui--detail-relations "Depends on" (beads-object-get issue 'dependencies) on-open)
+     (beads-vui--detail-relations "Depended on by" (beads-object-get issue 'dependents) on-open)
+     (when-let* ((comments (beads-object-get issue 'comments)))
+       (vui-vstack (vui-text "") (vui-text "Comments" :face 'beads-section-heading-face)
+                   (mapcar (lambda (comment)
+                             (vui-text (format "%s  %s  %s"
+                                               (or (beads-object-get comment 'author)
+                                                   (beads-object-get comment 'created_by) "unknown")
+                                               (or (beads-object-get comment 'created_at) "")
+                                               (or (beads-object-get comment 'text)
+                                                   (beads-object-get comment 'content)
+                                                   (beads-object-get comment 'body) ""))))
+                           comments)))
+     (vui-text "")
+     (vui-text "History" :face 'beads-section-heading-face)
+     (beads-vui--detail-field "Created" (beads-object-get issue 'created_at))
+     (beads-vui--detail-field "Updated" (beads-object-get issue 'updated_at))
+     (beads-vui--detail-field "Closed" (beads-object-get issue 'closed_at)))))
+
+(vui-defcomponent beads-issue-detail (workspace id)
+  :state ((issue nil) (loaded nil) (error-message nil))
+  :render
+  (let* ((on-success
+          (vui-async-callback (json)
+            (let ((issues (beads-json-issues json)))
+              (if issues
+                  (progn
+                    (when (derived-mode-p 'beads-vui-show-mode)
+                      (setq-local beads-show-issue (car issues)))
+                    (vui-batch (vui-set-state :issue (car issues))
+                               (vui-set-state :loaded t)
+                               (vui-set-state :error-message nil)))
+                (vui-set-state :error-message "Show returned no issue")))))
+         (on-error
+          (vui-async-callback (data)
+            (vui-set-state :error-message (or (plist-get data :stderr) "Failed to load issue"))))
+         (refresh (lambda () (beads-br-async (list "show" id "--json")
+                                             on-success on-error workspace))))
+    (vui-use-effect (workspace id)
+      (when (derived-mode-p 'beads-vui-show-mode)
+        (setq-local beads-vui-show--refresh-function
+                    (vui-with-async-context (funcall refresh))))
+      (funcall refresh)
+      nil)
+    (vui-vstack
+     (vui-button "Refresh" :on-click refresh)
+     (when error-message (vui-text error-message :face 'error))
+     (if loaded
+         (vui-component 'beads-issue-detail-view :issue issue
+                        :on-open (lambda (other-id) (beads-vui-show other-id workspace)))
+       (vui-text (format "Loading issue %s..." id))))))
+
+;;;###autoload
+(defun beads-vui-show (id &optional workspace)
+  "Display issue ID from WORKSPACE in a Vui buffer."
+  (interactive (let ((root (beads-workspace-root)))
+                 (list (beads-show--read-id root) root)))
+  (when (string-empty-p id) (user-error "Issue ID cannot be empty"))
+  (let* ((root (if workspace
+                   (let ((beads-workspace nil)) (beads-workspace-root workspace))
+                 (beads-workspace-root)))
+         (buffer (or (seq-find (lambda (candidate)
+                                 (with-current-buffer candidate
+                                   (and (derived-mode-p 'beads-vui-show-mode)
+                                        (equal beads-workspace root)
+                                        (equal beads-show-id id))))
+                               (buffer-list))
+                     (generate-new-buffer (format "*Beads Vui issue* %s <%s>" id root)))))
+    (with-current-buffer buffer
+      (unless (derived-mode-p 'beads-vui-show-mode)
+        (beads-vui-show-mode)
+        (setq-local beads-workspace root beads-show-id id beads-show-issue nil)
+        (vui-mount (vui-component 'beads-issue-detail :workspace root :id id)
+                   (buffer-name buffer) t)
+        (beads-watch-workspace #'beads-vui-show-refresh)))
+    (pop-to-buffer buffer)
+    buffer))
 
 (provide 'beads-vui)
 ;;; beads-vui.el ends here

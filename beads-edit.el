@@ -28,6 +28,7 @@
 (declare-function beads-triage-refresh "beads-triage" ())
 (declare-function vui-key-at "vui" (&optional pos))
 (declare-function beads-vui-list-refresh "beads-vui" ())
+(declare-function beads-vui-show-refresh "beads-vui" ())
 
 (defcustom beads-edit-default-due-time "17:00"
   "日付だけで締切を入力した場合に使うローカル時刻。"
@@ -140,6 +141,7 @@
           (cond
            ((derived-mode-p 'beads-list-mode) (beads-list-refresh))
            ((derived-mode-p 'beads-vui-list-mode) (beads-vui-list-refresh))
+           ((derived-mode-p 'beads-vui-show-mode) (beads-vui-show-refresh))
            ((derived-mode-p 'beads-show-mode) (beads-show-refresh))
            ((derived-mode-p 'beads-triage-mode) (beads-triage-refresh))))))))
 

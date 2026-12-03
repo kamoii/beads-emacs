@@ -359,3 +359,64 @@
 
 (provide 'beads-vui-test)
 ;;; beads-vui-test.el ends here
+
+(ert-deftest beads-vui-detail-renders-and-opens-relations ()
+  (let ((name " *beads-vui-detail-test*") opened)
+    (unwind-protect
+        (progn
+          (vui-mount (vui-component 'beads-issue-detail-view
+                     :issue '(("id" . "demo-1") ("title" . "Example")
+                              ("status" . "open") ("priority" . 1)
+                              ("description" . "Details")
+                              ("dependencies" . ((("id" . "demo-2") ("title" . "Other"))))
+                              ("comments" . ((("author" . "Alice") ("text" . "Hi")))))
+                     :on-open (lambda (id) (setq opened id))) name t)
+          (with-current-buffer name
+            (dolist (text '("Example" "Details" "Depends on" "Comments" "Alice" "Hi" "History"))
+              (should (string-match-p text (buffer-string))))
+            (goto-char (point-min))
+            (search-forward "demo-2")
+            (button-activate (button-at (1- (point))))
+            (should (equal opened "demo-2"))))
+      (when-let* ((buffer (get-buffer name))) (kill-buffer buffer)))))
+
+(ert-deftest beads-vui-detail-fetches-and-preserves-content-on-refresh ()
+  (let (success calls)
+    (unwind-protect
+        (cl-letf (((symbol-function 'beads-br-async)
+                   (lambda (args ok _err workspace &optional _buffer)
+                     (push (list args workspace) calls) (setq success ok))))
+          (with-current-buffer (get-buffer-create " *beads-vui-detail-fetch*")
+            (beads-vui-show-mode)
+            (setq-local beads-workspace "/tmp/work/" beads-show-id "demo-1")
+            (vui-mount (vui-component 'beads-issue-detail :workspace beads-workspace :id beads-show-id)
+                       (buffer-name) t))
+          (should (equal (car calls) '(("show" "demo-1" "--json") "/tmp/work/")))
+          (funcall success '((("id" . "demo-1") ("title" . "Example"))))
+          (sleep-for 0.05)
+          (with-current-buffer " *beads-vui-detail-fetch*"
+            (should (string-match-p "Example" (buffer-string)))
+            (beads-vui-show-refresh)
+            (should (string-match-p "Example" (buffer-string)))
+            (should (= (length calls) 2))))
+      (when-let* ((buffer (get-buffer " *beads-vui-detail-fetch*"))) (kill-buffer buffer)))))
+
+(ert-deftest beads-vui-show-keeps-issue-buffers-distinct ()
+  (let (first second third)
+    (unwind-protect
+        (cl-letf (((symbol-function 'beads-workspace-root)
+                   (lambda (&optional root) (or root "/tmp/one/")))
+                  ((symbol-function 'beads-br-async) (lambda (&rest _) nil))
+                  ((symbol-function 'beads-watch-workspace) (lambda (&rest _) nil)))
+          (setq first (beads-vui-show "demo-1" "/tmp/one/"))
+          (should (eq first (beads-vui-show "demo-1" "/tmp/one/")))
+          (setq second (beads-vui-show "demo-2" "/tmp/one/"))
+          (setq third (beads-vui-show "demo-1" "/tmp/two/"))
+          (should-not (eq first second))
+          (should-not (eq first third))
+          (with-current-buffer first
+            (should (equal beads-show-id "demo-1"))
+            (should (eq (key-binding (kbd "g")) #'beads-vui-show-refresh))
+            (should (eq (key-binding (kbd "e")) #'beads-update))))
+      (dolist (buffer (list first second third))
+        (when (buffer-live-p buffer) (kill-buffer buffer))))))
