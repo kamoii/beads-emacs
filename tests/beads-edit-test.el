@@ -114,13 +114,29 @@
    (let ((called nil))
      (cl-letf (((symbol-function 'beads-edit--read-issue)
                 (lambda (&rest _) '(("due_at" . "2026-10-03T08:00:00Z"))))
-               ((symbol-function 'beads-edit--read-choice) (lambda (&rest _) "due"))
-               ((symbol-function 'y-or-n-p) (lambda (&rest _) t))
+               ((symbol-function 'beads-edit--read-choice) (lambda (&rest _) "clear due"))
                ((symbol-function 'org-read-date) (lambda (&rest _) (setq called t))))
        (let ((call (beads-edit-test--capture-mutation captured
                      (beads-update "bve-2" root))))
          (should (equal (car call) '("update" "bve-2" "--due" "" "--json")))
          (should-not called))))))
+
+(ert-deftest beads-edit-due-opens-calendar-on-current-date ()
+  (beads-test-with-workspace
+   (let ((org-read-date-popup-calendar t)
+         (original "2030-10-03T08:00:37Z") selected)
+     (cl-letf (((symbol-function 'beads-edit--read-issue)
+                (lambda (&rest _) `(("due_at" . ,original))))
+               ((symbol-function 'beads-edit--read-choice) (lambda (&rest _) "due"))
+               ((symbol-function 'read-string)
+                (lambda (_prompt input &rest _)
+                  (setq selected (with-current-buffer calendar-buffer
+                                   (calendar-cursor-to-date t)))
+                  input)))
+       (let ((call (beads-edit-test--capture-mutation captured
+                     (beads-update "bve-2" root))))
+         (should (equal selected '(10 3 2030)))
+         (should (equal (nth 3 (car call)) original)))))))
 
 (ert-deftest beads-edit-claim-reopen-and-undefer-build-exact-commands ()
   (beads-test-with-workspace

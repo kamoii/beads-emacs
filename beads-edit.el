@@ -206,7 +206,7 @@ buffers."
          (field (beads-edit--read-choice
                  "Field: "
                  '("title" "description" "status" "priority" "type"
-                   "assignee" "due" "estimate")))
+                   "assignee" "due" "clear due" "estimate")))
          (current (beads-object-get
                    issue (pcase field
                            ("type" 'issue_type)
@@ -222,14 +222,13 @@ buffers."
                          (format "%s" current)))
             ("type" (beads-edit--read-choice
                      "Type: " beads-edit-types (format "%s" current)))
-            ("due" (if (and (stringp current) (not (string-empty-p current))
-                            (y-or-n-p "Clear the due date? "))
-                       ""
-                     (beads-edit--read-due current)))
+            ("due" (beads-edit--read-due current))
+            ("clear due" "")
             (_ (read-string (format "%s: " (capitalize field))
                             (format "%s" current)))))
          (flag (pcase field
                  ("type" "--type")
+                 ("clear due" "--due")
                  (_ (concat "--" field)))))
     (beads-edit--mutate (list "update" id flag value "--json")
                         workspace (format "Updated %s" id))))
