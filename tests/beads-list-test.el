@@ -329,7 +329,7 @@
                      ("l" . beads-list-label)
                      ("/" . beads-list-search)
                      ("c" . beads-create)
-                     ("C" . beads-claim)
+                     ("C" . beads-create-child)
                      ("e" . beads-update)
                      ("x" . beads-close)
                      ("R" . beads-reopen)))

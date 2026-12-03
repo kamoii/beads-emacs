@@ -10,7 +10,7 @@
 (ert-deftest beads-show-direct-bindings-are-documented-in-command-menu ()
   (dolist (binding '(("g" . beads-show-refresh)
                      ("e" . beads-update)
-                     ("C" . beads-claim)
+                     ("C" . beads-create-child)
                      ("x" . beads-close)
                      ("R" . beads-reopen)
                      ("d" . beads-defer)

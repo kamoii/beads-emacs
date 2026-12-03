@@ -21,6 +21,7 @@
 (autoload 'beads-display-issue "beads-ui" nil t)
 
 (declare-function beads-claim "beads-edit" (&optional id workspace))
+(declare-function beads-create-child "beads-edit" (&optional parent workspace))
 (declare-function beads-close "beads-edit" (&optional id workspace))
 (declare-function beads-reopen "beads-edit" (&optional id workspace))
 (declare-function beads-update "beads-edit" (&optional id workspace))
@@ -42,7 +43,7 @@
     (set-keymap-parent map special-mode-map)
     (define-key map (kbd "g") #'beads-show-refresh)
     (define-key map (kbd "e") #'beads-update)
-    (define-key map (kbd "C") #'beads-claim)
+    (define-key map (kbd "C") #'beads-create-child)
     (define-key map (kbd "x") #'beads-close)
     (define-key map (kbd "R") #'beads-reopen)
     (define-key map (kbd "d") #'beads-defer)
@@ -60,7 +61,7 @@
   '("Beads"
     ["Refresh" beads-show-refresh t]
     ["Edit..." beads-update t]
-    ["Claim" beads-claim t]
+    ["Create child issue..." beads-create-child t]
     ["Close..." beads-close t]
     ["Reopen..." beads-reopen t]
     ["Defer..." beads-defer t]

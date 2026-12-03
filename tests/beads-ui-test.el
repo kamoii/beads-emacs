@@ -350,6 +350,7 @@
           (dolist (key '("c" "C" "e" "x" "R"))
             (should (eq (key-binding (kbd key))
                         (lookup-key beads-list-mode-map (kbd key)))))
+          (should (eq (key-binding (kbd "C")) #'beads-create-child))
           (cl-letf (((symbol-function 'beads-create)
                      (lambda () (interactive) (setq created t))))
             (call-interactively (key-binding (kbd "c")))

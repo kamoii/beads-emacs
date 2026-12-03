@@ -71,6 +71,28 @@
                     '("update" "bve-2" "--priority" "0" "--json")))
      (should (equal (caddr call) "Updated bve-2")))))
 
+(ert-deftest beads-edit-create-child-uses-selected-parent ()
+  (beads-test-with-workspace
+   (let ((answers '("Child task" "")) title-prompt)
+     (cl-letf (((symbol-function 'beads-edit-current-id)
+                (lambda (_prompt _workspace) "bve-parent"))
+               ((symbol-function 'beads-edit--read-issue)
+                (lambda (_id _workspace) '(("title" . "Parent task"))))
+               ((symbol-function 'read-string)
+                (lambda (prompt &rest _)
+                  (unless title-prompt (setq title-prompt prompt))
+                  (pop answers)))
+               ((symbol-function 'beads-edit--read-choice)
+                (lambda (prompt &rest _)
+                  (if (string-prefix-p "Type" prompt) "task" "2")))
+               ((symbol-function 'y-or-n-p) (lambda (&rest _) nil)))
+       (let ((call (beads-edit-test--capture-mutation captured
+                     (beads-create-child nil root))))
+         (should (string-match-p "bve-parent Parent task" title-prompt))
+         (should (equal (car call) '("create" "Child task" "--type" "task"
+                                     "--priority" "2" "--parent" "bve-parent" "--json")))
+         (should (equal (cadr call) (file-name-as-directory (file-truename root)))))))))
+
 (ert-deftest beads-edit-due-input-defaults-and-explicit-values ()
   (beads-test-with-workspace
    (let ((beads-edit-default-due-time "17:00"))

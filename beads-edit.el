@@ -180,11 +180,18 @@ buffers."
         (beads-br-sync (list "show" id "--json") workspace))))
 
 ;;;###autoload
-(defun beads-create (&optional workspace)
-  "Create a Beads issue in WORKSPACE."
+(defun beads-create (&optional workspace parent)
+  "Create a Beads issue in WORKSPACE, optionally under PARENT."
   (interactive)
   (let* ((workspace (beads-edit--workspace workspace))
-         (title (string-trim (read-string "Title: ")))
+         (parent-issue (and parent (beads-edit--read-issue parent workspace)))
+         (parent-title (and parent-issue (beads-object-get parent-issue 'title)))
+         (title (string-trim (read-string (if parent
+                                              (format "Title (child of %s%s): " parent
+                                                      (if (and (stringp parent-title)
+                                                               (not (string-empty-p parent-title)))
+                                                          (concat " " parent-title) ""))
+                                            "Title: "))))
          (type (beads-edit--read-choice "Type: " beads-edit-types "task"))
          (priority (beads-edit--read-choice
                     "Priority (0 highest): " beads-edit-priorities "2"))
@@ -193,6 +200,7 @@ buffers."
                   (beads-edit--read-due) ""))
          (arguments (append (list "create" title "--type" type
                                   "--priority" priority)
+                            (when parent (list "--parent" parent))
                             (unless (string-empty-p description)
                               (list "--description" description))
                             (unless (string-empty-p due)
@@ -206,6 +214,16 @@ buffers."
        (let* ((issues (ignore-errors (beads-json-issues json)))
               (id (and issues (beads-object-get (car issues) 'id))))
          (when id (message "Created issue %s" id)))))))
+
+;;;###autoload
+(defun beads-create-child (&optional parent workspace)
+  "Create a child of PARENT in WORKSPACE."
+  (interactive)
+  (let* ((workspace (beads-edit--workspace workspace))
+         (parent (or parent (beads-edit-current-id "Parent issue: " workspace))))
+    (when (or (not (stringp parent)) (string-empty-p (string-trim parent)))
+      (user-error "Parent issue cannot be empty"))
+    (beads-create workspace parent)))
 
 ;;;###autoload
 (defun beads-update (&optional id workspace)

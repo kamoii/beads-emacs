@@ -80,6 +80,7 @@
 (declare-function beads-show "beads-show" (id &optional workspace))
 (declare-function beads-create "beads-edit" (&optional workspace))
 (declare-function beads-claim "beads-edit" (&optional id workspace))
+(declare-function beads-create-child "beads-edit" (&optional parent workspace))
 (declare-function beads-close "beads-edit" (&optional id workspace))
 (declare-function beads-reopen "beads-edit" (&optional id workspace))
 (declare-function beads-update "beads-edit" (&optional id workspace))
@@ -104,7 +105,7 @@
 (define-key beads-list-mode-map (kbd "l") #'beads-list-label)
 (define-key beads-list-mode-map (kbd "/") #'beads-list-search)
 (define-key beads-list-mode-map (kbd "c") #'beads-create)
-(define-key beads-list-mode-map (kbd "C") #'beads-claim)
+(define-key beads-list-mode-map (kbd "C") #'beads-create-child)
 (define-key beads-list-mode-map (kbd "e") #'beads-update)
 (define-key beads-list-mode-map (kbd "x") #'beads-close)
 (define-key beads-list-mode-map (kbd "R") #'beads-reopen)
@@ -126,7 +127,7 @@
     ["Search..." beads-list-search t]
     "---"
     ["Create issue..." beads-create t]
-    ["Claim issue" beads-claim :active (tabulated-list-get-id)]
+    ["Create child issue..." beads-create-child :active (tabulated-list-get-id)]
     ["Edit issue..." beads-update :active (tabulated-list-get-id)]
     ["Close issue..." beads-close :active (tabulated-list-get-id)]
     ["Reopen issue..." beads-reopen :active (tabulated-list-get-id)]

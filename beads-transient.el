@@ -45,7 +45,7 @@
                           ["Issue"
                            ("c" "Create" beads-create)
                            ("e" "Update" beads-update)
-                           ("C" "Claim" beads-claim)
+                           ("C" "Create child" beads-create-child)
                            ("x" "Close" beads-close)
                            ("R" "Reopen" beads-reopen)
                            ("d" "Defer" beads-defer)
@@ -62,7 +62,7 @@
                          [["Current issue"
                            ("g" "Refresh" beads-show-refresh)
                            ("e" "Update" beads-update)
-                           ("C" "Claim" beads-claim)
+                           ("C" "Create child" beads-create-child)
                            ("x" "Close" beads-close)
                            ("R" "Reopen" beads-reopen)
                            ("d" "Defer" beads-defer)
@@ -111,7 +111,7 @@
                           ["Issue"
                            ("c" "Create" beads-create)
                            ("e" "Update" beads-update)
-                           ("C" "Claim" beads-claim)
+                           ("C" "Create child" beads-create-child)
                            ("x" "Close" beads-close)
                            ("R" "Reopen" beads-reopen)
                            ("d" "Defer" beads-defer)
@@ -143,7 +143,7 @@
                           ["Issue"
                            ("c" "Create" beads-create)
                            ("e" "Update" beads-update)
-                           ("C" "Claim" beads-claim)
+                           ("C" "Create child" beads-create-child)
                            ("x" "Close" beads-close)
                            ("R" "Reopen" beads-reopen)
                            ("d" "Defer" beads-defer)
