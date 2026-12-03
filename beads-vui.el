@@ -233,15 +233,18 @@
       issues)))))
 
 (vui-defcomponent beads-issue-list (workspace)
-  :state ((issues nil) (loading t) (loaded nil) (error-message nil))
+  :state ((issues nil) (total nil) (loading t) (loaded nil) (error-message nil))
   :render
   (let* ((on-success
           (vui-async-callback (json)
-            (vui-batch
-             (vui-set-state :issues (beads-json-issues json))
-             (vui-set-state :loaded t)
-             (vui-set-state :loading nil)
-             (vui-set-state :error-message nil))))
+            (let* ((result (beads-json-issues json))
+                   (count (beads-object-get json 'total)))
+              (vui-batch
+               (vui-set-state :issues result)
+               (vui-set-state :total (if (numberp count) count (length result)))
+               (vui-set-state :loaded t)
+               (vui-set-state :loading nil)
+               (vui-set-state :error-message nil)))))
          (on-error
           (vui-async-callback (data)
             (vui-batch
@@ -260,7 +263,10 @@
       (funcall refresh)
       nil)
     (vui-vstack
-     (vui-button "Refresh" :on-click refresh)
+     (vui-text (format "Total: %s  Shown: %s  Filter: all  Sort: br default"
+                       (if loaded total "—")
+                       (if loaded (length issues) "—"))
+               :face 'beads-muted-face)
      (when error-message (vui-text error-message :face 'error))
      (if (and loading (not loaded))
          (vui-text "Loading issues...")
