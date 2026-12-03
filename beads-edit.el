@@ -23,6 +23,32 @@
 (declare-function vui-key-at "vui" (&optional pos))
 (declare-function beads-vui-list-refresh "beads-vui" ())
 
+(defcustom beads-edit-default-due-time "17:00"
+  "日付だけで締切を入力した場合に使うローカル時刻。"
+  :type 'string
+  :group 'beads)
+
+(defun beads-edit--due-value (value)
+  "締切VALUEが日付のみなら既定のローカル時刻を補う。"
+  (if (not (string-match-p "\\`[0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\'" value))
+      value
+    (unless (and (string-match "\\`\\([0-9]\\{2\\}\\):\\([0-9]\\{2\\}\\)\\'"
+                               beads-edit-default-due-time)
+                 (< (string-to-number (match-string 1 beads-edit-default-due-time)) 24)
+                 (< (string-to-number (match-string 2 beads-edit-default-due-time)) 60))
+      (user-error "Invalid beads-edit-default-due-time: %s" beads-edit-default-due-time))
+    (let* ((hour (string-to-number (match-string 1 beads-edit-default-due-time)))
+           (minute (string-to-number (match-string 2 beads-edit-default-due-time)))
+           (year (string-to-number (substring value 0 4)))
+           (month (string-to-number (substring value 5 7)))
+           (day (string-to-number (substring value 8 10)))
+           (time (encode-time 0 minute hour day month year)))
+      (unless (equal (format-time-string "%Y-%m-%d %H:%M" time)
+                     (concat value " " beads-edit-default-due-time))
+        (user-error "Invalid local due date or time: %s %s"
+                    value beads-edit-default-due-time))
+      (format-time-string "%Y-%m-%dT%H:%M:%S%:z" time))))
+
 (defconst beads-edit-priorities '("0" "1" "2" "3" "4")
   "Priority values accepted by br.")
 
@@ -133,10 +159,13 @@ buffers."
          (priority (beads-edit--read-choice
                     "Priority (0 highest): " beads-edit-priorities "2"))
          (description (read-string "Description (optional): "))
+         (due (read-string "Due (optional): "))
          (arguments (append (list "create" title "--type" type
                                   "--priority" priority)
                             (unless (string-empty-p description)
                               (list "--description" description))
+                            (unless (string-empty-p due)
+                              (list "--due" (beads-edit--due-value due)))
                             '("--json"))))
     (when (string-empty-p title)
       (user-error "Title cannot be empty"))
@@ -178,7 +207,11 @@ buffers."
          (flag (pcase field
                  ("type" "--type")
                  (_ (concat "--" field)))))
-    (beads-edit--mutate (list "update" id flag value "--json")
+    (beads-edit--mutate (list "update" id flag
+                              (if (equal field "due")
+                                  (beads-edit--due-value value)
+                                value)
+                              "--json")
                         workspace (format "Updated %s" id))))
 
 ;;;###autoload

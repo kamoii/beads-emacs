@@ -30,7 +30,7 @@
 
 (ert-deftest beads-edit-create-builds-exact-command ()
   (beads-test-with-workspace
-   (let ((answers '("New issue" "Description")))
+   (let ((answers '("New issue" "Description" "")))
      (let ((call
             (cl-letf (((symbol-function 'read-string)
                        (lambda (&rest _arguments) (pop answers)))
@@ -68,6 +68,37 @@
      (should (equal (car call)
                     '("update" "bve-2" "--priority" "0" "--json")))
      (should (equal (caddr call) "Updated bve-2")))))
+
+(ert-deftest beads-edit-due-input-defaults-and-explicit-values ()
+  (beads-test-with-workspace
+   (let ((beads-edit-default-due-time "17:00"))
+     (dolist (case '(("2026-10-03" . "2026-10-03T17:00:00")
+                     ("2026-10-03T18:30:00+09:00" . "2026-10-03T18:30:00+09:00")
+                     ("+2d" . "+2d") ("" . "")))
+       (let ((call (cl-letf (((symbol-function 'beads-edit--read-issue)
+                              (lambda (&rest _) nil))
+                             ((symbol-function 'beads-edit--read-choice)
+                              (lambda (&rest _) "due"))
+                             ((symbol-function 'read-string)
+                              (lambda (&rest _) (car case))))
+                     (beads-edit-test--capture-mutation captured
+                       (beads-update "bve-2" root)))))
+         (if (equal (car case) "2026-10-03")
+             (should (string-prefix-p (cdr case) (nth 3 (car call))))
+           (should (equal (nth 3 (car call)) (cdr case))))))
+     (let ((beads-edit-default-due-time "08:30"))
+       (should (string-prefix-p "2026-10-03T08:30:00"
+                                (beads-edit--due-value "2026-10-03"))))
+     (should-error (beads-edit--due-value "2026-02-30") :type 'user-error))
+   (let ((answers '("New issue" "" "2026-10-03")))
+     (let ((call (cl-letf (((symbol-function 'read-string)
+                            (lambda (&rest _) (pop answers)))
+                           ((symbol-function 'beads-edit--read-choice)
+                            (lambda (prompt &rest _)
+                              (if (string-prefix-p "Type" prompt) "task" "2"))))
+                   (beads-edit-test--capture-mutation captured (beads-create root)))))
+       (should (string-prefix-p "2026-10-03T17:00:00"
+                                (cadr (member "--due" (car call)))))))))
 
 (ert-deftest beads-edit-claim-reopen-and-undefer-build-exact-commands ()
   (beads-test-with-workspace
