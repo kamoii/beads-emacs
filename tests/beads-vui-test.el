@@ -321,12 +321,12 @@
             (vui-mount (vui-component 'beads-issue-list
                                       :workspace "/tmp/work/")
                        (buffer-name) t))
-          (should (equal (car calls) '(("list" "--all" "--json") "/tmp/work/")))
+          (should (equal (car calls) '(("list" "--all" "--sort" "priority" "--json") "/tmp/work/")))
           (funcall failure '(:stderr "Network failure"))
           (sleep-for 0.05)
           (with-current-buffer " *beads-vui-browser-test*"
             (should (string-match-p "Network failure" (buffer-string)))
-            (should (string-match-p "Total: —  Shown: —" (buffer-string)))
+            (should (string-match-p "—/—" (buffer-string)))
             (call-interactively (key-binding (kbd "g"))))
           (should (= (length calls) 2))
           (funcall success '(("total" . 7) ("issues" . ((("id" . "demo-1")
@@ -334,7 +334,7 @@
           (sleep-for 0.05)
           (with-current-buffer " *beads-vui-browser-test*"
             (should (string-match-p "Example" (buffer-string)))
-            (should (string-match-p "Total: 7  Shown: 1  Filter: all  Sort: br default" (buffer-string)))
+            (should (string-match-p "1/7  Filter: all  Sort: priority ↑, created ↓, ID ↑" (buffer-string)))
             (should-not (string-match-p "\\[Refresh\\]" (buffer-string)))))
       (when-let* ((buffer (get-buffer " *beads-vui-browser-test*")))
         (kill-buffer buffer)))))
@@ -378,7 +378,7 @@
           (sleep-for 0.05)
           (with-current-buffer " *beads-vui-empty-test*"
             (should (string-match-p "No issues" (buffer-string)))
-            (should (string-match-p "Total: 0  Shown: 0" (buffer-string)))
+            (should (string-match-p "0/0" (buffer-string)))
             (beads-vui-list-refresh)
             (sleep-for 0.05)
             (should (string-match-p "No issues" (buffer-string)))))

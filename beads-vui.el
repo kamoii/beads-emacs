@@ -254,7 +254,7 @@
          (refresh
           (lambda ()
             (vui-set-state :loading t)
-            (beads-br-async '("list" "--all" "--json")
+            (beads-br-async '("list" "--all" "--sort" "priority" "--json")
                             on-success on-error workspace))))
     (vui-use-effect (workspace)
       (when (derived-mode-p 'beads-vui-list-mode)
@@ -263,9 +263,9 @@
       (funcall refresh)
       nil)
     (vui-vstack
-     (vui-text (format "Total: %s  Shown: %s  Filter: all  Sort: br default"
-                       (if loaded total "—")
-                       (if loaded (length issues) "—"))
+     (vui-text (format "%s/%s  Filter: all  Sort: priority ↑, created ↓, ID ↑"
+                       (if loaded (length issues) "—")
+                       (if loaded total "—"))
                :face 'beads-muted-face)
      (when error-message (vui-text error-message :face 'error))
      (if (and loading (not loaded))
