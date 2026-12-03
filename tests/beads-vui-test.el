@@ -225,7 +225,7 @@
                      " *beads-vui-priority-test*" t)
           (with-current-buffer " *beads-vui-priority-test*"
             (goto-char (point-min))
-            (should (looking-at "P  Status"))
+            (should (looking-at "  P  Status"))
             (dolist (pair '(("P0" . beads-priority-0-face)
                             ("P1" . beads-priority-1-face)
                             ("P2" . beads-priority-2-face)
@@ -244,7 +244,7 @@
             (goto-char (point-min))
             (forward-line 1)
             (search-forward "open")
-            (should (= (- (current-column) 4) 3))))
+            (should (= (- (current-column) 4) 5))))
       (when-let* ((buffer (get-buffer " *beads-vui-priority-test*")))
         (kill-buffer buffer)))))
 
@@ -284,6 +284,57 @@
           (should (equal (beads-edit-current-id) "foo-1")))
       (when-let* ((buffer (get-buffer name))) (kill-buffer buffer)))))
 
+(ert-deftest beads-vui-row-operations-use-issue-at-any-column ()
+  (let ((name " *beads-vui-row-id*"))
+    (unwind-protect
+        (with-current-buffer (get-buffer-create name)
+          (beads-vui-list-mode)
+          (vui-mount (vui-component 'beads-issue-list-table
+                                    :issues '((("id" . "foo-1") ("title" . "Example")
+                                               ("status" . "open") ("priority" . 1)))
+                                    :on-open #'ignore) name t)
+          (dolist (text '("P1" "open" "foo-1" "Example"))
+            (goto-char (point-min)) (search-forward text) (backward-char)
+            (should (equal (beads-vui-current-id) "foo-1"))
+            (should (equal (beads-edit-current-id) "foo-1"))))
+      (when-let* ((buffer (get-buffer name))) (kill-buffer buffer)))))
+
+(ert-deftest beads-vui-views-stay-in-vui-and-request-the-correct-query ()
+  (let ((name " *beads-vui-views*") calls)
+    (unwind-protect
+        (with-current-buffer (get-buffer-create name)
+          (beads-vui-list-mode)
+          (setq-local beads-workspace "/tmp/work/")
+          (cl-letf (((symbol-function 'beads-br-async)
+                     (lambda (args _ok _err _workspace &optional _buffer)
+                       (push args calls))))
+            (vui-mount (vui-component 'beads-issue-list :workspace "/tmp/work/") name t)
+            (beads-vui-list-ready)
+            (sleep-for 0.05)
+            (should (equal (car calls) '("ready" "--json")))
+            (beads-vui-list-blocked)
+            (sleep-for 0.05)
+            (should (equal (car calls) '("blocked" "--limit" "0" "--json")))
+            (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "needle")))
+              (beads-vui-list-search))
+            (sleep-for 0.05)
+            (should (equal (car calls) '("search" "needle" "--limit" "0" "--json")))
+            (should (derived-mode-p 'beads-vui-list-mode))))
+      (when-let* ((buffer (get-buffer name))) (kill-buffer buffer)))))
+
+(ert-deftest beads-vui-list-initial-view-is-used ()
+  (let ((name " *beads-vui-initial-view*") calls)
+    (unwind-protect
+        (with-current-buffer (get-buffer-create name)
+          (beads-vui-list-mode)
+          (cl-letf (((symbol-function 'beads-br-async)
+                     (lambda (args _ok _err _workspace &optional _buffer)
+                       (push args calls))))
+            (vui-mount (vui-component 'beads-issue-list :workspace "/tmp/work/"
+                                      :initial-view '(open)) name t)
+            (should (equal (car calls) '("list" "--deferred" "--json")))))
+      (when-let* ((buffer (get-buffer name))) (kill-buffer buffer)))))
+
 (ert-deftest beads-vui-list-direct-keys-match-list-mode ()
   (let ((name " *beads-vui-keys-test*") created)
     (unwind-protect
@@ -296,8 +347,7 @@
           (goto-char (point-min))
           (search-forward "foo-1")
           (backward-char)
-          (dolist (key '("a" "o" "O" "X" "i" "p" "r" "b" "l" "/"
-                         "c" "C" "e" "x" "R"))
+          (dolist (key '("c" "C" "e" "x" "R"))
             (should (eq (key-binding (kbd key))
                         (lookup-key beads-list-mode-map (kbd key)))))
           (cl-letf (((symbol-function 'beads-create)
@@ -370,7 +420,7 @@
             (vui-mount (vui-component 'beads-issue-list
                                       :workspace "/tmp/work/")
                        (buffer-name) t))
-          (should (equal (car calls) '(("list" "--all" "--sort" "priority" "--json") "/tmp/work/")))
+          (should (equal (car calls) '(("list" "--all" "--json") "/tmp/work/")))
           (funcall failure '(:stderr "Network failure"))
           (sleep-for 0.05)
           (with-current-buffer " *beads-vui-browser-test*"
@@ -383,7 +433,7 @@
           (sleep-for 0.05)
           (with-current-buffer " *beads-vui-browser-test*"
             (should (string-match-p "Example" (buffer-string)))
-            (should (string-match-p "1/7  Filter: all  Sort: priority ↑, created ↓, ID ↑" (buffer-string)))
+            (should (string-match-p "1/7  View: all  Filter: all  Sort: priority ↑, created ↓, id ↑" (buffer-string)))
             (should-not (string-match-p "\\[Refresh\\]" (buffer-string)))))
       (when-let* ((buffer (get-buffer " *beads-vui-browser-test*")))
         (kill-buffer buffer)))))

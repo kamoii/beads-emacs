@@ -111,6 +111,12 @@
           (message "%s" time))
       (setq beads-vui--last-echoed-time nil))))
 
+(defun beads-vui-current-id ()
+  "現在行のissue IDを返す。"
+  (let ((button (save-excursion (beginning-of-line) (next-button (point) t))))
+    (when (and button (< (button-start button) (line-end-position)))
+      (button-get button :vui-key))))
+
 (defun beads-vui--open-row ()
   "現在行のissueを開く。"
   (interactive)
@@ -147,10 +153,29 @@
   (define-key beads-vui-list-mode-map (kbd "?") #'beads-vui-list-menu)
   (define-key beads-vui-list-mode-map (kbd "g") #'beads-vui-list-refresh))
 
-(dolist (key '("a" "o" "O" "X" "i" "p" "r" "b" "l" "/"
-               "c" "C" "e" "x" "R"))
+(dolist (key '("c" "C" "e" "x" "R"))
   (define-key beads-vui-list-mode-map (kbd key)
               (lookup-key beads-list-mode-map (kbd key))))
+
+(define-key beads-vui-list-mode-map (kbd "a") #'beads-vui-list-all)
+
+(define-key beads-vui-list-mode-map (kbd "o") #'beads-vui-list-open)
+
+(define-key beads-vui-list-mode-map (kbd "O") #'beads-vui-list-open)
+
+(define-key beads-vui-list-mode-map (kbd "i") #'beads-vui-list-in-progress)
+
+(define-key beads-vui-list-mode-map (kbd "p") #'beads-vui-list-in-progress)
+
+(define-key beads-vui-list-mode-map (kbd "X") #'beads-vui-list-closed)
+
+(define-key beads-vui-list-mode-map (kbd "r") #'beads-vui-list-ready)
+
+(define-key beads-vui-list-mode-map (kbd "b") #'beads-vui-list-blocked)
+
+(define-key beads-vui-list-mode-map (kbd "l") #'beads-vui-list-label)
+
+(define-key beads-vui-list-mode-map (kbd "/") #'beads-vui-list-search)
 
 (defun beads-vui-list-refresh ()
   "Refresh the current Vui issue list."
@@ -166,14 +191,14 @@
   [["Current list"
     ("g" "Refresh" beads-vui-list-refresh)
     ("RET" "Open issue at point" beads-vui--open-row)
-    ("a" "All issues" beads-list-all)
-    ("O" "Open" beads-list-open)
-    ("i" "In progress" beads-list-in-progress)
-    ("X" "Closed" beads-list-closed)
-    ("r" "Ready" beads-list-ready)
-    ("b" "Blocked" beads-list-blocked)
-    ("l" "Label" beads-list-label)
-    ("/" "Search" beads-list-search)]
+    ("a" "All issues" beads-vui-list-all)
+    ("O" "Open" beads-vui-list-open)
+    ("i" "In progress" beads-vui-list-in-progress)
+    ("X" "Closed" beads-vui-list-closed)
+    ("r" "Ready" beads-vui-list-ready)
+    ("b" "Blocked" beads-vui-list-blocked)
+    ("l" "Label" beads-vui-list-label)
+    ("/" "Search" beads-vui-list-search)]
    ["Analyze"
     ("w" "Why blocked?" beads-why-blocked)
     ("t" "Triage" beads-triage)
@@ -194,18 +219,19 @@
     ("+" "Add dependency" beads-add-dependency)
     ("-" "Remove dependency" beads-remove-dependency)]])
 
-(vui-defcomponent beads-issue-list-table (issues on-open)
+(vui-defcomponent beads-issue-list-table (issues on-open &optional blocked)
   :render
   (if (null issues)
       (vui-text "No issues")
     (vui-region :keymap beads-vui--table-map
      (vui-table
-     :columns `((:header "P" :width 2 :grow t :truncate t)
+     :columns `((:header "" :width 2 :truncate t)
+                (:header "P" :width 2 :grow t :truncate t)
                 (:header "Status" :width 12 :grow t :truncate t)
                 (:header "ID" :width 12 :grow t :truncate t)
                 (:header "Title" :width ,(max 5 (- (window-body-width
                                                       (or (get-buffer-window (current-buffer) t)
-                                                          (selected-window))) 44)) :grow t :truncate t)
+                                                          (selected-window))) 46)) :grow t :truncate t)
                 (:header "    Due" :width 7 :grow t :truncate t :align :right)
                 (:header "   Upd" :width 6 :grow t :align :right))
      :rows
@@ -218,8 +244,13 @@
                                             (beads-object-get issue 'status)))
               (due-time (beads-vui--updated-time (beads-object-get issue 'due_at)))
               (updated-time (beads-vui--updated-time (beads-object-get issue 'updated_at))))
-          (list (vui-text priority :face (get-text-property 0 'face priority))
-                (format "%s" (or (beads-object-get issue 'status) ""))
+          (list (let ((icon (beads-list--type-icon issue)))
+                  (vui-text icon :help-echo (get-text-property 0 'help-echo icon)))
+                (vui-text priority :face (get-text-property 0 'face priority))
+                (let* ((status (format "%s" (or (beads-object-get issue 'status) "")))
+                       (blocked (or blocked (equal status "blocked")
+                                    (> (string-to-number (format "%s" (or (beads-object-get issue 'blocked_by_count) 0))) 0))))
+                  (if blocked (vui-text "blocked" :face 'beads-status-blocked-face) status))
                 (vui-button (format "%s" id)
                   :key id
                   :no-decoration t
@@ -393,9 +424,45 @@
     ("c" "Clear all" beads-vui-sort-clear)
     ("0" "Reset" beads-vui-sort-reset)]])
 
-(vui-defcomponent beads-issue-list (workspace)
+(defvar-local beads-vui--set-view nil)
+(defvar-local beads-vui--view '(all))
+
+(defun beads-vui--view-args (view)
+  "VIEWに対応するbr引数を返す。"
+  (pcase (car view)
+    ('all '("list" "--all" "--json"))
+    ('open '("list" "--deferred" "--json"))
+    ('in-progress '("list" "--status" "in_progress" "--json"))
+    ('closed '("list" "--status" "closed" "--json"))
+    ('ready '("ready" "--json"))
+    ('blocked '("blocked" "--limit" "0" "--json"))
+    ('label (list "list" "--all" "--label" (cdr view) "--json"))
+    ('search (list "search" (cdr view) "--limit" "0" "--json"))))
+
+(defun beads-vui--switch-view (kind &optional query)
+  "表示をKINDとQUERYに変更する。"
+  (unless beads-vui--set-view (user-error "Beads Vui list is not ready"))
+  (setq beads-vui--view (cons kind query))
+  (funcall beads-vui--set-view beads-vui--view))
+
+(defun beads-vui-list-all () (interactive) (beads-vui--switch-view 'all))
+(defun beads-vui-list-open () (interactive) (beads-vui--switch-view 'open))
+(defun beads-vui-list-in-progress () (interactive) (beads-vui--switch-view 'in-progress))
+(defun beads-vui-list-closed () (interactive) (beads-vui--switch-view 'closed))
+(defun beads-vui-list-ready () (interactive) (beads-vui--switch-view 'ready))
+(defun beads-vui-list-blocked () (interactive) (beads-vui--switch-view 'blocked))
+(defun beads-vui-list-label ()
+  (interactive)
+  (beads-vui--switch-view 'label (beads-list--read-label beads-workspace)))
+(defun beads-vui-list-search ()
+  (interactive)
+  (let ((query (read-string "Search Beads: ")))
+    (when (string-empty-p query) (user-error "Search text cannot be empty"))
+    (beads-vui--switch-view 'search query)))
+
+(vui-defcomponent beads-issue-list (workspace &optional initial-view)
   :state ((issues nil) (total nil) (loading t) (loaded nil) (error-message nil)
-          (filter nil) (sort beads-vui--default-sort))
+          (view (or initial-view '(all))) (filter nil) (sort beads-vui--default-sort))
   :render
   (let* ((on-success
           (vui-async-callback (json)
@@ -416,12 +483,13 @@
          (refresh
           (lambda ()
             (vui-set-state :loading t)
-            (beads-br-async '("list" "--all" "--sort" "priority" "--json")
-                            on-success on-error workspace))))
-    (vui-use-effect (workspace)
+            (beads-br-async (beads-vui--view-args view)
+                            on-success on-error workspace (current-buffer)))))
+    (vui-use-effect (workspace view)
       (when (derived-mode-p 'beads-vui-list-mode)
         (setq-local beads-vui--refresh-function
                     (vui-with-async-context (funcall refresh))
+                    beads-vui--set-view (vui-async-callback (value) (vui-set-state :view value))
                     beads-vui--set-filter (vui-async-callback (value) (vui-set-state :filter value))
                     beads-vui--set-sort (vui-async-callback (value) (vui-set-state :sort value))))
       (funcall refresh)
@@ -435,7 +503,7 @@
        (vui-hstack :spacing 2
                    (vui-text (format "%s/%s" (if loaded (length shown) "—")
                                      (if loaded total "—")) :face 'beads-muted-face)
-                   (vui-button (concat "Filter: " (beads-vui--filter-text filter))
+                   (vui-button (format "View: %s%s  Filter: %s" (car view) (if (cdr view) (format "=%s" (cdr view)) "") (beads-vui--filter-text filter))
                      :no-decoration t :face '(:inherit link :underline nil) :on-click (lambda ()
                                                  (setq-local beads-vui--filter filter
                                                              beads-vui--set-filter set-filter)
@@ -449,11 +517,11 @@
        (if (and loading (not loaded))
            (vui-text "Loading issues...")
          (vui-component 'beads-issue-list-table
-                        :issues shown
+                        :issues shown :blocked (eq (car view) 'blocked)
                         :on-open (lambda (id) (beads-vui-show id workspace))))))))
 
 ;;;###autoload
-(defun beads-vui-list (&optional directory)
+(defun beads-vui-list (&optional directory kind query)
   "Display all issues from DIRECTORY using Vui."
   (interactive (list (when current-prefix-arg
                        (read-directory-name "Beads workspace: " nil nil t))))
@@ -462,9 +530,13 @@
     (with-current-buffer (get-buffer-create name)
       (unless (derived-mode-p 'beads-vui-list-mode)
         (beads-vui-list-mode))
-      (setq-local beads-workspace workspace))
-    (vui-mount (vui-component 'beads-issue-list :workspace workspace)
+      (setq-local beads-workspace workspace)
+      (setq-local beads-vui--view (cons (or kind 'all) query)))
+    (vui-mount (vui-component 'beads-issue-list :workspace workspace
+                              :initial-view (cons (or kind 'all) query))
                name)
+    (with-current-buffer name
+      (beads-watch-workspace #'beads-vui-list-refresh))
     (get-buffer name)))
 
 
@@ -498,8 +570,16 @@
     ("l r" "Remove label" beads-remove-label)
     ("D a" "Add dependency" beads-add-dependency)
     ("D r" "Remove dependency" beads-remove-dependency)]
-   ["Browse and analyze"
-    ("s" "Show issue" beads-vui-show)
+   ["Browse"
+    ("a" "All issues" beads-list-all)
+    ("O" "Open" beads-list-open)
+    ("i" "In progress" beads-list-in-progress)
+    ("X" "Closed" beads-list-closed)
+    ("r" "Ready" beads-list-ready)
+    ("b" "Blocked" beads-list-blocked)
+    ("/" "Search" beads-list-search)
+    ("s" "Show issue" beads-vui-show)]
+   ["Analyze"
     ("w" "Why blocked?" beads-why-blocked)
     ("t" "Triage" beads-triage)
     ("n" "Next recommendation" beads-next)
@@ -641,7 +721,8 @@
                                (buffer-list))
                      (generate-new-buffer (format "*Beads Vui issue* %s <%s>" id root)))))
     (with-current-buffer buffer
-      (unless (derived-mode-p 'beads-vui-show-mode)
+      (if (derived-mode-p 'beads-vui-show-mode)
+          (beads-vui-show-refresh)
         (beads-vui-show-mode)
         (setq-local beads-workspace root beads-show-id id beads-show-issue nil)
         (vui-mount (vui-component 'beads-issue-detail :workspace root :id id)

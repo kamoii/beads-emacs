@@ -27,6 +27,7 @@
 (declare-function beads-show-refresh "beads-show" ())
 (declare-function beads-triage-refresh "beads-triage" ())
 (declare-function vui-key-at "vui" (&optional pos))
+(declare-function beads-vui-current-id "beads-vui" ())
 (declare-function beads-vui-list-refresh "beads-vui" ())
 (declare-function beads-vui-show-refresh "beads-vui" ())
 
@@ -124,7 +125,7 @@
   "Return the current issue ID, or ask using PROMPT in WORKSPACE."
   (or (and (boundp 'beads-show-id) beads-show-id)
       (and (derived-mode-p 'beads-vui-list-mode)
-           (fboundp 'vui-key-at) (vui-key-at))
+           (fboundp 'beads-vui-current-id) (beads-vui-current-id))
       (and (derived-mode-p 'tabulated-list-mode)
            (tabulated-list-get-id))
       (beads-edit--read-id (or prompt "Issue: ")
