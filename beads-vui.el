@@ -433,7 +433,6 @@
       (funcall refresh)
       nil)
     (vui-vstack
-     (vui-button "Refresh" :on-click refresh)
      (when error-message (vui-text error-message :face 'error))
      (if loaded
          (vui-component 'beads-issue-detail-view :issue issue
