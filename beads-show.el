@@ -18,6 +18,8 @@
 (require 'beads-core)
 (require 'beads-list)
 
+(declare-function beads-edit-notes "beads-edit" (&optional id workspace))
+
 (autoload 'beads-display-issue "beads-ui" nil t)
 
 (declare-function beads-claim "beads-edit" (&optional id workspace))
@@ -43,6 +45,7 @@
     (set-keymap-parent map special-mode-map)
     (define-key map (kbd "g") #'beads-show-refresh)
     (define-key map (kbd "e") #'beads-update)
+    (define-key map (kbd "N") #'beads-edit-notes)
     (define-key map (kbd "C") #'beads-create-child)
     (define-key map (kbd "x") #'beads-close)
     (define-key map (kbd "R") #'beads-reopen)

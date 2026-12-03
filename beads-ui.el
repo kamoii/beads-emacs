@@ -153,7 +153,7 @@
   (define-key beads-issue-list-mode-map (kbd "?") #'beads-issue-list-menu)
   (define-key beads-issue-list-mode-map (kbd "g") #'beads-issue-list-refresh))
 
-(dolist (key '("c" "C" "e" "x" "R"))
+(dolist (key '("c" "C" "e" "N" "x" "R"))
   (define-key beads-issue-list-mode-map (kbd key)
               (lookup-key beads-list-mode-map (kbd key))))
 
@@ -207,6 +207,7 @@
    ["Issue"
     ("c" "Create" beads-create)
     ("e" "Update" beads-update)
+    ("N" "Edit notes" beads-edit-notes)
     ("C" "Create child" beads-create-child)
     ("x" "Close" beads-close)
     ("R" "Reopen" beads-reopen)
@@ -552,7 +553,7 @@
   (visual-line-mode 1)
   (setq-local revert-buffer-function (lambda (&rest _) (beads-issue-show-refresh))))
 
-(dolist (key '("e" "C" "x" "R" "d" "c" "l a" "l r" "D a" "D r"))
+(dolist (key '("e" "N" "C" "x" "R" "d" "c" "l a" "l r" "D a" "D r"))
   (define-key beads-issue-show-mode-map (kbd key)
               (lookup-key beads-show-mode-map (kbd key))))
 (define-key beads-issue-show-mode-map (kbd "g") #'beads-issue-show-refresh)
@@ -563,6 +564,7 @@
   [["Current issue"
     ("g" "Refresh" beads-issue-show-refresh)
     ("e" "Update" beads-update)
+    ("N" "Edit notes" beads-edit-notes)
     ("C" "Create child" beads-create-child)
     ("x" "Close" beads-close)
     ("R" "Reopen" beads-reopen)

@@ -179,6 +179,76 @@ buffers."
   (car (beads-json-issues
         (beads-br-sync (list "show" id "--json") workspace))))
 
+(defvar-local beads-notes--id nil)
+(defvar-local beads-notes--workspace nil)
+(defvar-local beads-notes--original nil)
+(defvar-local beads-notes--updated-at nil)
+
+(defun beads-notes-save ()
+  "現在のバッファをissueのnotesに保存する。"
+  (interactive)
+  (let* ((notes (buffer-substring-no-properties (point-min) (point-max)))
+         (original (or beads-notes--original ""))
+         (destructive (and (not (string-empty-p original))
+                           (or (string-empty-p notes)
+                               (< (* 2 (length notes)) (length original))))))
+    (if (equal notes original)
+        (quit-window t)
+      (when (and destructive
+                 (not (y-or-n-p "Notesを大幅に短縮または削除します。保存しますか? ")))
+        (user-error "Notesの保存を取り消しました"))
+      (beads-br-sync (append (list "update" beads-notes--id "--notes" notes
+                                   "--if-unchanged" beads-notes--updated-at)
+                             (when destructive '("--force"))
+                             '("--json"))
+                     beads-notes--workspace)
+      (let ((workspace beads-notes--workspace))
+        (set-buffer-modified-p nil)
+        (quit-window t)
+        (beads-edit--refresh-workspace workspace)
+        (message "Notesを保存しました")))))
+
+(defun beads-notes-abort ()
+  "変更を保存せずにnotes編集を終了する。"
+  (interactive)
+  (when (and (buffer-modified-p)
+             (not (y-or-n-p "Notesの変更を破棄しますか? ")))
+    (user-error "Notesの編集を続けます"))
+  (set-buffer-modified-p nil)
+  (quit-window t))
+
+;;;###autoload
+(defun beads-edit-notes (&optional id workspace)
+  "WORKSPACEのissue IDのnotesをOrgバッファで編集する。"
+  (interactive)
+  (let* ((workspace (beads-edit--workspace workspace))
+         (id (or id (beads-edit-current-id "Edit notes: " workspace)))
+         (existing (seq-find (lambda (buffer)
+                               (with-current-buffer buffer
+                                 (and (equal beads-notes--id id)
+                                      (equal beads-notes--workspace workspace))))
+                             (buffer-list))))
+    (if existing
+        (pop-to-buffer existing)
+      (let* ((issue (beads-edit--read-issue id workspace))
+             (updated (beads-object-get issue 'updated_at))
+             (notes (or (beads-object-get issue 'notes) "")))
+        (unless (and issue (stringp updated) (stringp notes))
+          (user-error "Issueのnotesまたは更新日時を取得できません"))
+        (let ((buffer (generate-new-buffer (format "*Beads notes: %s <%s>*" id workspace))))
+          (with-current-buffer buffer
+            (org-mode)
+            (use-local-map (copy-keymap (current-local-map)))
+            (setq-local beads-notes--id id beads-notes--workspace workspace
+                        beads-notes--updated-at updated beads-notes--original notes
+                        header-line-format "C-c C-c / C-x C-s: 保存   C-c C-k: 中止")
+            (insert notes)
+            (set-buffer-modified-p nil)
+            (local-set-key [remap save-buffer] #'beads-notes-save)
+            (local-set-key (kbd "C-c C-c") #'beads-notes-save)
+            (local-set-key (kbd "C-c C-k") #'beads-notes-abort))
+          (pop-to-buffer buffer))))))
+
 ;;;###autoload
 (defun beads-create (&optional workspace parent)
   "Create a Beads issue in WORKSPACE, optionally under PARENT."

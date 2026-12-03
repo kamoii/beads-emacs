@@ -16,6 +16,8 @@
 (require 'subr-x)
 (require 'beads-core)
 
+(declare-function beads-edit-notes "beads-edit" (&optional id workspace))
+
 (autoload 'beads-browse-issues "beads-ui" nil t)
 
 (defgroup beads-ui nil
@@ -107,6 +109,7 @@
 (define-key beads-list-mode-map (kbd "c") #'beads-create)
 (define-key beads-list-mode-map (kbd "C") #'beads-create-child)
 (define-key beads-list-mode-map (kbd "e") #'beads-update)
+(define-key beads-list-mode-map (kbd "N") #'beads-edit-notes)
 (define-key beads-list-mode-map (kbd "x") #'beads-close)
 (define-key beads-list-mode-map (kbd "R") #'beads-reopen)
 (define-key beads-list-mode-map (kbd "?") #'beads-menu)

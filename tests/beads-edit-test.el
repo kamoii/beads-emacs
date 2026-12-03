@@ -6,6 +6,57 @@
 (require 'test-helper)
 (require 'beads-edit)
 
+(ert-deftest beads-edit-notes-save-preserves-text-and-concurrency-guard ()
+  (with-temp-buffer
+    (org-mode)
+    (setq-local beads-notes--id "x-1" beads-notes--workspace "/tmp/"
+                beads-notes--updated-at "2026-01-01T00:00:00Z"
+                beads-notes--original "最初の調査\n")
+    (insert "最初の調査\n* 続き\n")
+    (let (args closed refreshed)
+      (cl-letf (((symbol-function 'beads-br-sync)
+                 (lambda (arguments _workspace) (setq args arguments)))
+                ((symbol-function 'quit-window) (lambda (&rest _) (setq closed t)))
+                ((symbol-function 'beads-edit--refresh-workspace)
+                 (lambda (_) (setq refreshed t))))
+        (beads-notes-save)
+        (should (equal args '("update" "x-1" "--notes" "最初の調査\n* 続き\n"
+                              "--if-unchanged" "2026-01-01T00:00:00Z" "--json")))
+        (should closed)
+        (should refreshed)))))
+
+(ert-deftest beads-edit-notes-failed-save-keeps-buffer-and-text ()
+  (with-temp-buffer
+    (org-mode)
+    (setq-local beads-notes--id "x-1" beads-notes--workspace "/tmp/"
+                beads-notes--updated-at "2026-01-01T00:00:00Z"
+                beads-notes--original "before")
+    (insert "before\nafter")
+    (let (closed)
+      (cl-letf (((symbol-function 'beads-br-sync)
+                 (lambda (&rest _) (error "Issue changed")))
+                ((symbol-function 'quit-window) (lambda (&rest _) (setq closed t))))
+        (should-error (beads-notes-save))
+        (should-not closed)
+        (should (equal (buffer-string) "before\nafter"))
+        (should (buffer-modified-p))))))
+
+(ert-deftest beads-edit-notes-shortening-requires-confirmation ()
+  (with-temp-buffer
+    (org-mode)
+    (setq-local beads-notes--id "x-1" beads-notes--workspace "/tmp/"
+                beads-notes--updated-at "2026-01-01T00:00:00Z"
+                beads-notes--original "あいうえおabc")
+    (insert "あい")
+    (let (args)
+      (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) t))
+                ((symbol-function 'beads-br-sync)
+                 (lambda (arguments _workspace) (setq args arguments)))
+                ((symbol-function 'quit-window) #'ignore)
+                ((symbol-function 'beads-edit--refresh-workspace) #'ignore))
+        (beads-notes-save)
+        (should (member "--force" args))))))
+
 (defmacro beads-edit-test--capture-mutation (binding &rest body)
   "Run BODY and bind BINDING to arguments passed to the mutation boundary."
   (declare (indent 1) (debug (symbolp body)))
