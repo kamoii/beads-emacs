@@ -152,7 +152,7 @@
                 (:header "Title" :width ,(max 5 (- (window-body-width
                                                       (or (get-buffer-window (current-buffer) t)
                                                           (selected-window))) 36)) :grow t :truncate t)
-                (:header "Upd" :width 6 :grow t :align :right))
+                (:header "   Upd" :width 6 :grow t :align :right))
      :rows
      (mapcar
       (lambda (issue)
