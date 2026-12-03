@@ -15,7 +15,12 @@
 (require 'seq)
 (require 'subr-x)
 (require 'tabulated-list)
+(require 'org)
+(require 'iso8601)
+(require 'parse-time)
 (require 'beads-core)
+
+(defvar org-time-was-given nil)
 
 (declare-function beads-list-refresh "beads-list" ())
 (declare-function beads-show-refresh "beads-show" ())
@@ -48,6 +53,20 @@
         (user-error "Invalid local due date or time: %s %s"
                     value beads-edit-default-due-time))
       (format-time-string "%Y-%m-%dT%H:%M:%S%:z" time))))
+
+(defun beads-edit--read-due (&optional current)
+  "Org形式で締切を読み、CURRENTがあれば初期値に使う。"
+  (let* ((org-time-was-given nil)
+         (existing (and (stringp current) (not (string-empty-p current))
+                        (ignore-errors (parse-iso8601-time-string current))))
+         (default-input (and existing (format-time-string "%Y-%m-%d %H:%M" existing)))
+         (value (org-read-date nil nil nil "Due:" existing default-input)))
+    (cond
+     ((and default-input (equal value default-input)) current)
+     ((string-match "\\`\\([0-9-]+\\) \\([0-9][0-9]:[0-9][0-9]\\)\\'" value)
+      (let ((beads-edit-default-due-time (match-string 2 value)))
+        (beads-edit--due-value (match-string 1 value))))
+     (t (beads-edit--due-value value)))))
 
 (defconst beads-edit-priorities '("0" "1" "2" "3" "4")
   "Priority values accepted by br.")
@@ -159,13 +178,14 @@ buffers."
          (priority (beads-edit--read-choice
                     "Priority (0 highest): " beads-edit-priorities "2"))
          (description (read-string "Description (optional): "))
-         (due (read-string "Due (optional): "))
+         (due (if (y-or-n-p "Set a due date? ")
+                  (beads-edit--read-due) ""))
          (arguments (append (list "create" title "--type" type
                                   "--priority" priority)
                             (unless (string-empty-p description)
                               (list "--description" description))
                             (unless (string-empty-p due)
-                              (list "--due" (beads-edit--due-value due)))
+                              (list "--due" due))
                             '("--json"))))
     (when (string-empty-p title)
       (user-error "Title cannot be empty"))
@@ -202,16 +222,16 @@ buffers."
                          (format "%s" current)))
             ("type" (beads-edit--read-choice
                      "Type: " beads-edit-types (format "%s" current)))
+            ("due" (if (and (stringp current) (not (string-empty-p current))
+                            (y-or-n-p "Clear the due date? "))
+                       ""
+                     (beads-edit--read-due current)))
             (_ (read-string (format "%s: " (capitalize field))
                             (format "%s" current)))))
          (flag (pcase field
                  ("type" "--type")
                  (_ (concat "--" field)))))
-    (beads-edit--mutate (list "update" id flag
-                              (if (equal field "due")
-                                  (beads-edit--due-value value)
-                                value)
-                              "--json")
+    (beads-edit--mutate (list "update" id flag value "--json")
                         workspace (format "Updated %s" id))))
 
 ;;;###autoload

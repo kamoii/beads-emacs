@@ -30,13 +30,14 @@
 
 (ert-deftest beads-edit-create-builds-exact-command ()
   (beads-test-with-workspace
-   (let ((answers '("New issue" "Description" "")))
+   (let ((answers '("New issue" "Description")))
      (let ((call
             (cl-letf (((symbol-function 'read-string)
                        (lambda (&rest _arguments) (pop answers)))
                       ((symbol-function 'beads-edit--read-choice)
                        (lambda (prompt _choices &optional _default)
-                         (if (string-prefix-p "Type" prompt) "feature" "1"))))
+                         (if (string-prefix-p "Type" prompt) "feature" "1")))
+                      ((symbol-function 'y-or-n-p) (lambda (&rest _) nil)))
               (beads-edit-test--capture-mutation captured
                                                  (beads-create root)))))
        (should (equal (car call)
@@ -48,6 +49,7 @@
        (should (equal (caddr call) "Created issue")))))
   (beads-test-with-workspace
    (cl-letf (((symbol-function 'read-string) (lambda (&rest _args) "  "))
+             ((symbol-function 'y-or-n-p) (lambda (&rest _) nil))
              ((symbol-function 'beads-edit--read-choice)
               (lambda (&rest _args) "task")))
      (should-error (beads-create root) :type 'user-error))))
@@ -73,32 +75,52 @@
   (beads-test-with-workspace
    (let ((beads-edit-default-due-time "17:00"))
      (dolist (case '(("2026-10-03" . "2026-10-03T17:00:00")
-                     ("2026-10-03T18:30:00+09:00" . "2026-10-03T18:30:00+09:00")
-                     ("+2d" . "+2d") ("" . "")))
+                     ("2026-10-03 18:30" . "2026-10-03T18:30:00")))
        (let ((call (cl-letf (((symbol-function 'beads-edit--read-issue)
                               (lambda (&rest _) nil))
                              ((symbol-function 'beads-edit--read-choice)
                               (lambda (&rest _) "due"))
-                             ((symbol-function 'read-string)
+                             ((symbol-function 'org-read-date)
                               (lambda (&rest _) (car case))))
                      (beads-edit-test--capture-mutation captured
                        (beads-update "bve-2" root)))))
-         (if (equal (car case) "2026-10-03")
-             (should (string-prefix-p (cdr case) (nth 3 (car call))))
-           (should (equal (nth 3 (car call)) (cdr case))))))
+         (should (string-prefix-p (cdr case) (nth 3 (car call))))))
      (let ((beads-edit-default-due-time "08:30"))
        (should (string-prefix-p "2026-10-03T08:30:00"
                                 (beads-edit--due-value "2026-10-03"))))
      (should-error (beads-edit--due-value "2026-02-30") :type 'user-error))
-   (let ((answers '("New issue" "" "2026-10-03")))
+   (let ((answers '("New issue" "")))
      (let ((call (cl-letf (((symbol-function 'read-string)
                             (lambda (&rest _) (pop answers)))
+                           ((symbol-function 'y-or-n-p) (lambda (&rest _) t))
+                           ((symbol-function 'org-read-date) (lambda (&rest _) "2026-10-03"))
                            ((symbol-function 'beads-edit--read-choice)
                             (lambda (prompt &rest _)
                               (if (string-prefix-p "Type" prompt) "task" "2"))))
                    (beads-edit-test--capture-mutation captured (beads-create root)))))
        (should (string-prefix-p "2026-10-03T17:00:00"
                                 (cadr (member "--due" (car call)))))))))
+
+(ert-deftest beads-edit-org-date-input-and-clear ()
+  (let ((org-read-date-popup-calendar nil))
+    (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "2026-10-03")))
+      (should (string-prefix-p "2026-10-03T17:00:00" (beads-edit--read-due))))
+    (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "2026-10-03 18:30")))
+      (should (string-prefix-p "2026-10-03T18:30:00" (beads-edit--read-due))))
+    (cl-letf (((symbol-function 'read-string) (lambda (_prompt input &rest _) input)))
+      (should (equal (beads-edit--read-due "2026-10-03T08:00:37Z")
+                     "2026-10-03T08:00:37Z"))))
+  (beads-test-with-workspace
+   (let ((called nil))
+     (cl-letf (((symbol-function 'beads-edit--read-issue)
+                (lambda (&rest _) '(("due_at" . "2026-10-03T08:00:00Z"))))
+               ((symbol-function 'beads-edit--read-choice) (lambda (&rest _) "due"))
+               ((symbol-function 'y-or-n-p) (lambda (&rest _) t))
+               ((symbol-function 'org-read-date) (lambda (&rest _) (setq called t))))
+       (let ((call (beads-edit-test--capture-mutation captured
+                     (beads-update "bve-2" root))))
+         (should (equal (car call) '("update" "bve-2" "--due" "" "--json")))
+         (should-not called))))))
 
 (ert-deftest beads-edit-claim-reopen-and-undefer-build-exact-commands ()
   (beads-test-with-workspace
