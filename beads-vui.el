@@ -244,8 +244,11 @@
                                             (beads-object-get issue 'status)))
               (due-time (beads-vui--updated-time (beads-object-get issue 'due_at)))
               (updated-time (beads-vui--updated-time (beads-object-get issue 'updated_at))))
-          (list (let ((icon (beads-list--type-icon issue)))
-                  (vui-text icon :help-echo (get-text-property 0 'help-echo icon)))
+          (list (let* ((type (beads-show--string (beads-object-get issue 'issue_type)))
+                       (icon (pcase type
+                               ("bug" "B") ("feature" "F") ("task" "T")
+                               ("epic" "E") ("chore" "C") (_ "-"))))
+                  (vui-text icon :help-echo (format "Type: %s" (if (string-empty-p type) "unknown" type))))
                 (vui-text priority :face (get-text-property 0 'face priority))
                 (let* ((status (format "%s" (or (beads-object-get issue 'status) "")))
                        (blocked (or blocked (equal status "blocked")
