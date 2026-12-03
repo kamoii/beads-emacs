@@ -12,7 +12,7 @@
 
 (ert-deftest beads-opens-the-open-issue-list ()
   (let (opened-directory)
-    (cl-letf (((symbol-function 'beads-vui-list)
+    (cl-letf (((symbol-function 'beads-browse-issues)
                (lambda (directory &optional kind _query)
                  (should (eq kind 'open))
                  (setq opened-directory directory)

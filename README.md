@@ -81,7 +81,7 @@ workspace path, so it must be updated if the workspace moves or is opened
 on another machine at a different path.
 
 For embedding an issue list in a Vui application, install `vui` and require
-`beads-vui`.  Pass normalized issue objects and an issue-ID callback:
+`beads-ui`.  Pass normalized issue objects and an issue-ID callback:
 
 ```elisp
 (vui-component 'beads-issue-list-table
@@ -92,7 +92,7 @@ For embedding an issue list in a Vui application, install `vui` and require
 The containing application supplies and refreshes `issues` and decides how to
 handle selection.  The component does not fetch data or sort the list.
 For an issue browser with asynchronous loading, use
-`M-x beads-vui-list` or embed `beads-issue-list` with a `:workspace`.
+`M-x beads-browse-issues` or embed `beads-issue-list` with a `:workspace`.
 
 Issue rows display type, priority, status, ID, title, due date, and update age.
 The list summary shows the current filter and sort conditions.

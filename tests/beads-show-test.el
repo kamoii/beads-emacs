@@ -155,7 +155,7 @@
 
 (ert-deftest beads-show-opens-vui-detail ()
   (let (opened)
-    (cl-letf (((symbol-function 'beads-vui-show)
+    (cl-letf (((symbol-function 'beads-display-issue)
                (lambda (id workspace) (setq opened (list id workspace)))))
       (beads-show "bve-1" "/tmp/project/")
       (should (equal opened '("bve-1" "/tmp/project/"))))))

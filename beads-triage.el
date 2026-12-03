@@ -19,7 +19,7 @@
 (require 'beads-core)
 (require 'beads-list)
 
-(autoload 'beads-vui-show "beads-vui" nil t)
+(autoload 'beads-display-issue "beads-ui" nil t)
 (declare-function beads-menu "beads-transient" ())
 (defvar beads-show-id)
 
@@ -87,7 +87,7 @@
 
 (defun beads-triage--issue-action (button)
   "Open the issue associated with BUTTON."
-  (beads-vui-show (button-get button 'beads-issue-id)
+  (beads-display-issue (button-get button 'beads-issue-id)
                   (button-get button 'beads-workspace)))
 
 (defun beads-triage--issue-button (item)
@@ -368,9 +368,9 @@ Interactively, use the issue at point in a list or the displayed detail issue."
   (interactive
    (list (cond
           ((derived-mode-p 'beads-list-mode) (beads-list-current-id))
-          ((derived-mode-p 'beads-vui-list-mode)
+          ((derived-mode-p 'beads-issue-list-mode)
            (and (fboundp 'vui-key-at) (funcall 'vui-key-at)))
-          ((derived-mode-p 'beads-show-mode 'beads-vui-show-mode) beads-show-id))))
+          ((derived-mode-p 'beads-show-mode 'beads-issue-show-mode) beads-show-id))))
   (unless (and (stringp id) (not (string-empty-p id)))
     (user-error "Select an issue in a Beads list or detail buffer"))
   (beads-triage--open 'blocker-chain workspace id))

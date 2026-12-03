@@ -12,7 +12,7 @@
 (require 'subr-x)
 (require 'url-util)
 
-(autoload 'beads-vui-show "beads-vui" nil t)
+(autoload 'beads-display-issue "beads-ui" nil t)
 (declare-function beads-object-get "beads-core" (object key &optional default))
 (declare-function org-link-set-parameters "ol" (type &rest parameters))
 (declare-function org-link-store-props "ol" (&rest plist))
@@ -23,7 +23,7 @@
 ;;;###autoload
 (defun beads-org-store-link ()
   "Store a link to the issue in the current detail buffer."
-  (when (and (derived-mode-p 'beads-show-mode 'beads-vui-show-mode)
+  (when (and (derived-mode-p 'beads-show-mode 'beads-issue-show-mode)
              beads-show-id beads-workspace)
     (let* ((workspace (url-hexify-string
                        (encode-coding-string beads-workspace 'utf-8)))
@@ -50,7 +50,7 @@
          (id (decode-coding-string (url-unhex-string encoded-id) 'utf-8)))
     (unless (file-name-absolute-p workspace)
       (user-error "Beads link workspace is not absolute: %s" workspace))
-    (beads-vui-show id workspace)))
+    (beads-display-issue id workspace)))
 
 ;;;###autoload
 (with-eval-after-load 'org

@@ -18,7 +18,7 @@
 (require 'beads-core)
 (require 'beads-list)
 
-(autoload 'beads-vui-show "beads-vui" nil t)
+(autoload 'beads-display-issue "beads-ui" nil t)
 
 (declare-function beads-claim "beads-edit" (&optional id workspace))
 (declare-function beads-close "beads-edit" (&optional id workspace))
@@ -322,7 +322,7 @@ value."
   (interactive
    (let ((root (beads-workspace-root)))
      (list (beads-show--read-id root) root)))
-  (beads-vui-show id workspace))
+  (beads-display-issue id workspace))
 
 (provide 'beads-show)
 ;;; beads-show.el ends here

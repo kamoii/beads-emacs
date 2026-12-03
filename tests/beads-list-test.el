@@ -379,7 +379,7 @@
 (ert-deftest beads-list-view-command-opens-a-buffer-outside-list-mode ()
   (with-temp-buffer
     (let (captured)
-      (cl-letf (((symbol-function 'beads-vui-list)
+      (cl-letf (((symbol-function 'beads-browse-issues)
                  (lambda (directory kind query)
                    (setq captured (list kind directory query))
                    'opened)))
