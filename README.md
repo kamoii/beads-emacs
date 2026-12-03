@@ -6,19 +6,19 @@
 keeps issue storage and mutations in `br` while using the graph-aware `bv` robot
 commands for triage and planning.
 
-The package provides tabulated issue lists, navigable issue details,
+The package provides Vui issue lists, navigable issue details,
 dependency-aware triage, and guided editing commands without reading or writing
 Beads data files directly.
 
 ## Requirements
 
 - Emacs 29.1 or newer.
+- The `vui` and `transient` Emacs packages.
 - `br` and `bv` installed and available on `exec-path`.
 - A Beads workspace containing a `.beads` or `_beads` directory.
 
-The package uses only libraries bundled with Emacs. It is developed against `br`
-0.2.22 and `bv` 0.19.0; its JSON readers tolerate additional fields from
-compatible releases.
+Its JSON readers tolerate additional fields from compatible `br` and `bv`
+releases.
 
 ## Installation
 
@@ -91,12 +91,11 @@ For embedding an issue list in a Vui application, install `vui` and require
 
 The containing application supplies and refreshes `issues` and decides how to
 handle selection.  The component does not fetch data or sort the list.
-For an issue browser with asynchronous loading and a refresh button, use
+For an issue browser with asynchronous loading, use
 `M-x beads-vui-list` or embed `beads-issue-list` with a `:workspace`.
 
-Issue rows prioritize the type icon, priority, compact state, ID, and title.
-Their creation age stays aligned at the right edge so recent work remains easy
-to spot without requiring rigid, wide columns.
+Issue rows display type, priority, status, ID, title, due date, and update age.
+The list summary shows the current filter and sort conditions.
 
 ## Main commands
 

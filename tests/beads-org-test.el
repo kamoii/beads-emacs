@@ -22,7 +22,7 @@
       (org-mode)
       (insert stored)
       (goto-char (point-min))
-      (cl-letf (((symbol-function 'beads-show)
+      (cl-letf (((symbol-function 'beads-vui-show)
                  (lambda (issue root) (setq opened (list issue root)))))
         (org-open-at-point)))
     (should (equal opened (list id workspace)))))

@@ -18,6 +18,8 @@
 (require 'beads-core)
 (require 'beads-list)
 
+(autoload 'beads-vui-show "beads-vui" nil t)
+
 (declare-function beads-claim "beads-edit" (&optional id workspace))
 (declare-function beads-close "beads-edit" (&optional id workspace))
 (declare-function beads-reopen "beads-edit" (&optional id workspace))
@@ -277,8 +279,7 @@ value."
     (let ((choice (completing-read "Issue: " candidates nil t)))
       (or (cdr (assoc choice candidates)) choice))))
 
-;;;###autoload
-(defun beads-show (id &optional workspace)
+(defun beads-show--legacy (id &optional workspace)
   "Display issue ID from WORKSPACE."
   (interactive
    (let ((root (beads-workspace-root)))
@@ -314,6 +315,14 @@ value."
       (beads-show-refresh))
     (pop-to-buffer buffer)
     buffer))
+
+;;;###autoload
+(defun beads-show (id &optional workspace)
+  "Display issue ID from WORKSPACE."
+  (interactive
+   (let ((root (beads-workspace-root)))
+     (list (beads-show--read-id root) root)))
+  (beads-vui-show id workspace))
 
 (provide 'beads-show)
 ;;; beads-show.el ends here

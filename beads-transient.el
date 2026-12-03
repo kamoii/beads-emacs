@@ -18,6 +18,8 @@
 (require 'beads-edit)
 
 (declare-function beads-check "beads" (&optional directory))
+(autoload 'beads-vui-list-menu "beads-vui" nil t)
+(autoload 'beads-vui-show-menu "beads-vui" nil t)
 
 (transient-define-prefix beads-list-menu ()
                          "Open the command menu for a Beads issue list."
@@ -159,6 +161,8 @@
   (interactive)
   (call-interactively
    (cond
+    ((derived-mode-p 'beads-vui-list-mode) #'beads-vui-list-menu)
+    ((derived-mode-p 'beads-vui-show-mode) #'beads-vui-show-menu)
     ((derived-mode-p 'beads-list-mode) #'beads-list-menu)
     ((derived-mode-p 'beads-show-mode) #'beads-show-menu)
     ((derived-mode-p 'beads-triage-mode) #'beads-triage-menu)

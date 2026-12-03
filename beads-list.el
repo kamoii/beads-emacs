@@ -16,6 +16,8 @@
 (require 'subr-x)
 (require 'beads-core)
 
+(autoload 'beads-vui-list "beads-vui" nil t)
+
 (defgroup beads-ui nil
   "User interface for Beads workspaces."
   :group 'beads)
@@ -529,7 +531,7 @@ status activity so in-progress work appears above open work."
                       (let ((beads-workspace nil))
                         (beads-workspace-root directory)))))
       (beads-list--switch kind query)
-    (beads-list--open kind directory query)))
+    (beads-vui-list directory kind query)))
 
 (defun beads-list--known-labels (workspace)
   "Return sorted issue labels found in WORKSPACE."

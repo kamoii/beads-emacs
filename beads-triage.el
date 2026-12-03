@@ -19,7 +19,7 @@
 (require 'beads-core)
 (require 'beads-list)
 
-(declare-function beads-show "beads-show" (id &optional workspace))
+(autoload 'beads-vui-show "beads-vui" nil t)
 (declare-function beads-menu "beads-transient" ())
 (defvar beads-show-id)
 
@@ -87,8 +87,8 @@
 
 (defun beads-triage--issue-action (button)
   "Open the issue associated with BUTTON."
-  (beads-show (button-get button 'beads-issue-id)
-              (button-get button 'beads-workspace)))
+  (beads-vui-show (button-get button 'beads-issue-id)
+                  (button-get button 'beads-workspace)))
 
 (defun beads-triage--issue-button (item)
   "Insert a navigable issue button for ITEM."

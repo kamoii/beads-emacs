@@ -24,6 +24,8 @@
 (require 'beads-edit)
 (require 'beads-transient)
 
+(autoload 'beads-vui-list "beads-vui" nil t)
+
 (defconst beads-version "0.1.6"
   "Version of the beads-emacs package.
 
@@ -72,7 +74,7 @@ When called with a prefix argument, prompt for DIRECTORY."
   (interactive
    (list (when current-prefix-arg
            (read-directory-name "Beads workspace: " nil nil t))))
-  (beads-list-open directory))
+  (beads-vui-list directory 'open))
 
 ;;;###autoload (autoload 'bv "beads" "Open the list of open Beads issues." t)
 ;; This intentionally short entry point matches the companion executable.

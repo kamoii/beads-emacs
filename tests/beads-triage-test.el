@@ -112,7 +112,7 @@
     (goto-char (point-min))
     (search-forward "bve-direct  Direct blocker")
     (let (opened)
-      (cl-letf (((symbol-function 'beads-show)
+      (cl-letf (((symbol-function 'beads-vui-show)
                  (lambda (id workspace) (setq opened (list id workspace)))))
         (button-activate (button-at (1- (point)))))
       (should (equal opened '("bve-direct" "/tmp/blocker-workspace/"))))))
@@ -269,7 +269,7 @@
   (with-temp-buffer
     (setq-local beads-workspace "/tmp/project/")
     (let (opened)
-      (cl-letf (((symbol-function 'beads-show)
+      (cl-letf (((symbol-function 'beads-vui-show)
                  (lambda (id workspace) (setq opened (list id workspace))))
                 ((symbol-function 'button-get)
                  (lambda (_button property)

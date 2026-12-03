@@ -12,7 +12,7 @@
 (require 'subr-x)
 (require 'url-util)
 
-(declare-function beads-show "beads-show" (id &optional workspace))
+(autoload 'beads-vui-show "beads-vui" nil t)
 (declare-function beads-object-get "beads-core" (object key &optional default))
 (declare-function org-link-set-parameters "ol" (type &rest parameters))
 (declare-function org-link-store-props "ol" (&rest plist))
@@ -50,7 +50,7 @@
          (id (decode-coding-string (url-unhex-string encoded-id) 'utf-8)))
     (unless (file-name-absolute-p workspace)
       (user-error "Beads link workspace is not absolute: %s" workspace))
-    (beads-show id workspace)))
+    (beads-vui-show id workspace)))
 
 ;;;###autoload
 (with-eval-after-load 'org
