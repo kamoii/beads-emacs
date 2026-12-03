@@ -657,7 +657,6 @@
      (beads-ui--detail-section "Description" (beads-object-get issue 'description))
      (beads-ui--detail-section "Acceptance criteria" (beads-object-get issue 'acceptance_criteria))
      (beads-ui--detail-section "Design" (beads-object-get issue 'design))
-     (beads-ui--detail-section "Notes" (beads-object-get issue 'notes))
      (beads-ui--detail-relations "Depends on" (beads-object-get issue 'dependencies) on-open)
      (beads-ui--detail-relations "Depended on by" (beads-object-get issue 'dependents) on-open)
      (when-let* ((comments (beads-object-get issue 'comments)))
@@ -675,7 +674,8 @@
      (vui-text "History" :face 'beads-section-heading-face)
      (beads-ui--detail-field "Created" (beads-ui--detail-time (beads-object-get issue 'created_at)))
      (beads-ui--detail-field "Updated" (beads-ui--detail-time (beads-object-get issue 'updated_at)))
-     (beads-ui--detail-field "Closed" (beads-ui--detail-time (beads-object-get issue 'closed_at))))))
+     (beads-ui--detail-field "Closed" (beads-ui--detail-time (beads-object-get issue 'closed_at)))
+     (beads-ui--detail-section "Notes" (beads-object-get issue 'notes)))))
 
 (vui-defcomponent beads-issue-detail (workspace id)
   :state ((issue nil) (loaded nil) (error-message nil))
