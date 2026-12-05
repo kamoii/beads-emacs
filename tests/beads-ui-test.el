@@ -519,6 +519,13 @@
                          (lambda (format-string &rest args)
                            (push (apply #'format format-string args) messages))))
                 (run-hooks 'post-command-hook))
+              (should (equal (car messages) help))
+              (setq beads-ui--last-echoed-warning nil messages nil)
+              (end-of-line)
+              (cl-letf (((symbol-function 'message)
+                         (lambda (format-string &rest args)
+                           (push (apply #'format format-string args) messages))))
+                (run-hooks 'post-command-hook))
               (should (equal (car messages) help)))))
       (when-let* ((buffer (get-buffer name))) (kill-buffer buffer)))))
 

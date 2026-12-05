@@ -126,7 +126,9 @@
 
 (defun beads-ui--echo-warning ()
   "ポイント上の警告をエコー領域に表示する。"
-  (let ((warning (get-text-property (point) 'beads-warning)))
+  (let ((warning (or (get-text-property (point) 'beads-warning)
+                     (when (and (eolp) (> (point) (line-beginning-position)))
+                       (get-text-property (1- (point)) 'beads-warning)))))
     (if warning
         (unless (equal warning beads-ui--last-echoed-warning)
           (setq beads-ui--last-echoed-warning warning)
