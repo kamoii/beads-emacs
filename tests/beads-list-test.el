@@ -7,27 +7,39 @@
 (require 'beads-list)
 (require 'beads-transient)
 
-(ert-deftest beads-list-arguments-match-br-interface ()
+(ert-deftest beads-list-arguments-match-bd-interface ()
   (with-temp-buffer
     (beads-list-mode)
-    (dolist (case '((all . ("list" "--all" "--json"))
-                    (open . ("list" "--deferred" "--json"))
-                    (in-progress . ("list" "--status" "in_progress" "--json"))
-                    (closed . ("list" "--status" "closed" "--json"))
-                    (ready . ("ready" "--json"))
+    (dolist (case '((all . ("list" "--all" "--limit" "0" "--json"))
+                    (open . ("list" "--all" "--limit" "0" "--json"))
+                    (in-progress . ("list" "--status" "in_progress" "--limit" "0" "--json"))
+                    (closed . ("list" "--status" "closed" "--limit" "0" "--json"))
+                    (ready . ("ready" "--limit" "0" "--json"))
                     (blocked . ("blocked" "--json"))))
       (setq beads-list-kind (car case))
       (should (equal (beads-list--args) (cdr case))))
     (setq beads-list-kind 'search
           beads-list-query "quoted words")
     (should (equal (beads-list--args)
-                   '("search" "quoted words" "--json")))
+                   '("search" "quoted words" "--limit" "0" "--json")))
     (setq beads-list-kind 'label
           beads-list-query "frontend")
     (should (equal (beads-list--args)
-                   '("list" "--all" "--label" "frontend" "--json")))
+                   '("list" "--all" "--label" "frontend" "--limit" "0" "--json")))
     (setq beads-list-kind 'unknown)
     (should-error (beads-list--args))))
+
+(ert-deftest beads-list-open-excludes-closed-statuses ()
+  (with-temp-buffer
+    (beads-list-mode)
+    (setq beads-list-kind 'open beads-list--refresh-generation 1)
+    (beads-list--success
+     (current-buffer) 1
+     (beads-test-json
+      "[{\"id\":\"x-1\",\"status\":\"open\"},{\"id\":\"x-2\",\"status\":\"deferred\"},{\"id\":\"x-3\",\"status\":\"closed\"}]"))
+    (should (equal (mapcar (lambda (issue) (beads-object-get issue 'id))
+                           beads-list-issues)
+                   '("x-1" "x-2")))))
 
 (ert-deftest beads-list-installs-list-object-envelope-and-renders-faces ()
   (with-temp-buffer
@@ -250,7 +262,7 @@
                              (beads-test-json
                               "{\"issues\":[{\"id\":\"bve-b\",\"title\":\"Changed\",\"priority\":2},{\"id\":\"bve-c\",\"title\":\"C\",\"priority\":3}]}")))))
          (beads-list-refresh))
-       (should (equal (car captured) '("list" "--all" "--json")))
+       (should (equal (car captured) '("list" "--all" "--limit" "0" "--json")))
        (should (equal (cadr captured) beads-workspace))
        (should (eq (caddr captured) (current-buffer)))
        (should (equal (tabulated-list-get-id) "bve-b"))
@@ -396,7 +408,7 @@
       (should (equal (beads-list--known-labels "/tmp/project/")
                      '("elisp" "tests" "ui")))
       (should (equal captured
-                     '(("list" "--all" "--json") "/tmp/project/"))))))
+                     '(("list" "--all" "--limit" "0" "--json") "/tmp/project/"))))))
 
 (provide 'beads-list-test)
 

@@ -432,15 +432,15 @@
 (defvar-local beads-ui--view '(all))
 
 (defun beads-ui--view-args (view)
-  "VIEWに対応するbr引数を返す。"
+  "VIEWに対応するbd引数を返す。"
   (pcase (car view)
-    ('all '("list" "--all" "--json"))
-    ('open '("list" "--deferred" "--json"))
-    ('in-progress '("list" "--status" "in_progress" "--json"))
-    ('closed '("list" "--status" "closed" "--json"))
-    ('ready '("ready" "--json"))
-    ('blocked '("blocked" "--limit" "0" "--json"))
-    ('label (list "list" "--all" "--label" (cdr view) "--json"))
+    ('all '("list" "--all" "--limit" "0" "--json"))
+    ('open '("list" "--all" "--limit" "0" "--json"))
+    ('in-progress '("list" "--status" "in_progress" "--limit" "0" "--json"))
+    ('closed '("list" "--status" "closed" "--limit" "0" "--json"))
+    ('ready '("ready" "--limit" "0" "--json"))
+    ('blocked '("blocked" "--json"))
+    ('label (list "list" "--all" "--label" (cdr view) "--limit" "0" "--json"))
     ('search (list "search" (cdr view) "--limit" "0" "--json"))))
 
 (defun beads-ui--switch-view (kind &optional query)
@@ -471,6 +471,12 @@
   (let* ((on-success
           (vui-async-callback (json)
             (let* ((result (beads-json-issues json))
+                   (result (if (eq (car view) 'open)
+                               (cl-remove-if
+                                (lambda (item)
+                                  (equal (beads-object-get item 'status) "closed"))
+                                result)
+                             result))
                    (count (beads-object-get json 'total)))
               (vui-batch
                (vui-set-state :issues result)
@@ -694,7 +700,8 @@
          (on-error
           (vui-async-callback (data)
             (vui-set-state :error-message (or (plist-get data :stderr) "Failed to load issue"))))
-         (refresh (lambda () (beads-br-async (list "show" id "--json")
+         (refresh (lambda () (beads-br-async (list "show" id "--include-comments"
+                                                    "--include-dependents" "--json")
                                              on-success on-error workspace))))
     (vui-use-effect (workspace id)
       (when (derived-mode-p 'beads-issue-show-mode)

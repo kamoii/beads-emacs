@@ -52,7 +52,7 @@
                              (beads-test-json beads-show-test--issue-json)))))
          (beads-show-refresh))
        (should (equal (car captured)
-                      '("show" "bve-main" "--json")))
+                      '("show" "bve-main" "--include-comments" "--include-dependents" "--json")))
        (should (equal (cadr captured) beads-workspace))
        (should (eq (caddr captured) (current-buffer)))
        (should (equal (beads-object-get beads-show-issue 'id) "bve-main"))
@@ -172,7 +172,7 @@
               '(("bve-one  First issue" . "bve-one")
                 ("bve-two" . "bve-two"))))
       (should (equal captured
-                     '(("list" "--all" "--json") "/tmp/beads/"))))))
+                     '(("list" "--all" "--limit" "0" "--json") "/tmp/beads/"))))))
 
 (ert-deftest beads-show-read-id-requires-a-candidate-and-returns-its-id ()
   (let (captured)

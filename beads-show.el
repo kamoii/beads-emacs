@@ -246,7 +246,7 @@
   (let ((buffer (current-buffer)))
     (beads-show--set-busy t)
     (beads-br-async
-     (list "show" beads-show-id "--json")
+     (list "show" beads-show-id "--include-comments" "--include-dependents" "--json")
      (lambda (json)
        (let ((issues (beads-json-issues json)))
          (unless issues
@@ -273,7 +273,7 @@ value."
                (format "%s  %s" id title))
              id)))
    (beads-json-issues
-    (beads-br-sync '("list" "--all" "--json") workspace))))
+    (beads-br-sync '("list" "--all" "--limit" "0" "--json") workspace))))
 
 (defun beads-show--read-id (workspace)
   "Read an issue ID with completion from WORKSPACE."

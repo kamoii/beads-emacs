@@ -431,19 +431,17 @@ status activity so in-progress work appears above open work."
     (list heading (make-string padding ?\s) "AGE")))
 
 (defun beads-list--args ()
-  "Return the `br' arguments for the current list view."
+  "Return the `bd' arguments for the current list view."
   (pcase beads-list-kind
-    ('all '("list" "--all" "--json"))
-    ;; Like bv's "open" filter, the open view shows every non-closed
-    ;; status: br's default excludes closed and --deferred adds deferred.
-    ('open '("list" "--deferred" "--json"))
-    ('in-progress '("list" "--status" "in_progress" "--json"))
-    ('closed '("list" "--status" "closed" "--json"))
-    ('ready '("ready" "--json"))
+    ('all '("list" "--all" "--limit" "0" "--json"))
+    ('open '("list" "--all" "--limit" "0" "--json"))
+    ('in-progress '("list" "--status" "in_progress" "--limit" "0" "--json"))
+    ('closed '("list" "--status" "closed" "--limit" "0" "--json"))
+    ('ready '("ready" "--limit" "0" "--json"))
     ('blocked '("blocked" "--json"))
     ('label (list "list" "--all" "--label"
-                  (or beads-list-query "") "--json"))
-    ('search (list "search" (or beads-list-query "") "--json"))
+                  (or beads-list-query "") "--limit" "0" "--json"))
+    ('search (list "search" (or beads-list-query "") "--limit" "0" "--json"))
     (_ (error "Unknown Beads list kind: %S" beads-list-kind))))
 
 (defun beads-list--set-busy (busy)
@@ -469,6 +467,11 @@ status activity so in-progress work appears above open work."
     (with-current-buffer buffer
       (when (= generation beads-list--refresh-generation)
         (setq beads-list-issues (beads-json-issues json))
+        (when (eq beads-list-kind 'open)
+          (setq beads-list-issues
+                (cl-remove-if (lambda (issue)
+                                (equal (beads-object-get issue 'status) "closed"))
+                              beads-list-issues)))
         (beads-list--set-busy nil)
         (setq beads-list--displayed-width (beads-list--display-width))
         (tabulated-list-print t)
@@ -541,7 +544,7 @@ status activity so in-progress work appears above open work."
   "Return sorted issue labels found in WORKSPACE."
   (let (result)
     (dolist (issue (beads-json-issues
-                    (beads-br-sync '("list" "--all" "--json") workspace)))
+                    (beads-br-sync '("list" "--all" "--limit" "0" "--json") workspace)))
       (let ((labels (beads-object-get issue 'labels)))
         (dolist (label (cond
                         ((vectorp labels) (append labels nil))

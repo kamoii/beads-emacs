@@ -9,7 +9,7 @@
 
 ;;; Commentary:
 
-;; This library is the structured boundary between Emacs and the `br' and
+;; This library is the structured boundary between Emacs and the `bd' and
 ;; `bv' programs.  It deliberately accepts argument lists, never shell command
 ;; strings, and normalizes decoded JSON objects to alists with string keys.
 
@@ -26,8 +26,8 @@
   "Emacs interface to the Beads tools."
   :group 'tools)
 
-(defcustom beads-br-executable "br"
-  "Name of the br executable to find on the variable `exec-path'."
+(defcustom beads-br-executable "bd"
+  "Name of the bd executable to find on the variable `exec-path'."
   :type 'string)
 
 (defcustom beads-bv-executable "bv"
@@ -361,7 +361,7 @@ WORKSPACE defaults to `beads-workspace-root'.  Signal
       (delete-file stderr-file))))
 
 (defun beads-br-sync (arguments &optional workspace)
-  "Run br synchronously with ARGUMENTS in WORKSPACE and decode JSON."
+  "Run bd synchronously with ARGUMENTS in WORKSPACE and decode JSON."
   (beads-command-sync beads-br-executable arguments workspace))
 
 (defun beads-bv-sync (arguments &optional workspace)
@@ -471,7 +471,7 @@ A newer request in the same buffer supersedes this one.  Return the process."
     process))
 
 (defun beads-br-async (arguments callback &optional error-callback workspace buffer)
-  "Run br asynchronously with ARGUMENTS, invoking CALLBACK with JSON data.
+  "Run bd asynchronously with ARGUMENTS, invoking CALLBACK with JSON data.
 ERROR-CALLBACK, WORKSPACE, and BUFFER are as in `beads-command-async'."
   (beads-command-async beads-br-executable arguments callback
                        error-callback workspace buffer))

@@ -1,9 +1,9 @@
 # beads-emacs
 
 `beads-emacs` is an Emacs 29+ interface to
-[Beads Rust (`br`)](https://github.com/Dicklesworthstone/beads_rust) and
+[Beads (`bd`)](https://github.com/steveyegge/beads) and
 [Beads Viewer (`bv`)](https://github.com/Dicklesworthstone/beads_viewer). It
-keeps issue storage and mutations in `br` while using the graph-aware `bv` robot
+keeps issue storage and mutations in `bd` while using the graph-aware `bv` robot
 commands for triage and planning.
 
 The package provides Vui issue lists, navigable issue details,
@@ -14,10 +14,10 @@ Beads data files directly.
 
 - Emacs 29.1 or newer.
 - The `vui` and `transient` Emacs packages.
-- `br` and `bv` installed and available on `exec-path`.
+- `bd` and `bv` installed and available on `exec-path`.
 - A Beads workspace containing a `.beads` or `_beads` directory.
 
-Its JSON readers tolerate additional fields from compatible `br` and `bv`
+Its JSON readers tolerate additional fields from compatible `bd` and `bv`
 releases.
 
 ## Installation
@@ -146,7 +146,7 @@ priority, rows sort by activity so in-progress issues appear above open ones.
 Run `M-x customize-group RET beads RET` to see all options. The primary options
 are:
 
-- `beads-br-executable`: executable name for `br` on `exec-path`.
+- `beads-br-executable`: executable name for `bd` on `exec-path`.
 - `beads-bv-executable`: executable name for `bv` on `exec-path`.
 - `beads-default-workspace`: fallback workspace when the current buffer is not
   inside one.
@@ -160,12 +160,12 @@ are:
 For example:
 
 ```emacs-lisp
-(setq beads-br-executable "br"
+(setq beads-br-executable "bd"
       beads-bv-executable "bv"
       beads-default-workspace "~/src/project/")
 ```
 
-Executable options must name programs Emacs can run. If `br` and `bv` work in a
+Executable options must name programs Emacs can run. If `bd` and `bv` work in a
 terminal but not in Emacs, add their installation directory to `exec-path`.
 Absolute and relative executable paths are not accepted.
 
@@ -176,7 +176,7 @@ explicit command argument, `beads-default-workspace`, and finally the nearest
 parent containing `.beads` or `_beads`. Set `beads-workspace` locally when one
 buffer should target another repository.
 
-All normal mutations go through `br`; analysis uses only `bv --robot-*`
+All normal mutations go through `bd`; analysis uses only `bv --robot-*`
 commands. The package never executes command strings returned by `bv` and never
 edits Beads JSONL or SQLite files itself.
 

@@ -1,4 +1,4 @@
-;;; beads-edit.el --- Edit Beads issues through br  -*- lexical-binding: t; -*-
+;;; beads-edit.el --- Edit Beads issues through bd  -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2026 Dave Beckett
 ;; SPDX-License-Identifier: GPL-3.0-or-later
@@ -8,7 +8,7 @@
 ;;; Commentary:
 
 ;; Guarded minibuffer workflows for mutating Beads issues.  Every command is
-;; represented as an argv list and sent directly to `br'.
+;; represented as an argv list and sent directly to `bd'.
 
 ;;; Code:
 
@@ -79,20 +79,19 @@
      (t (beads-edit--due-value value)))))
 
 (defconst beads-edit-priorities '("0" "1" "2" "3" "4")
-  "Priority values accepted by br.")
+  "Priority values accepted by bd.")
 
 (defconst beads-edit-types
-  '("task" "bug" "feature" "epic" "chore" "docs" "question")
+  '("task" "bug" "feature" "epic" "chore" "decision" "spike" "story" "milestone")
   "Common Beads issue types.")
 
 (defconst beads-edit-statuses
   '("open" "in_progress" "blocked" "deferred")
-  "Non-terminal Beads statuses accepted by `br update'.")
+  "Non-terminal Beads statuses accepted by `bd update'.")
 
 (defconst beads-edit-dependency-types
-  '("blocks" "parent-child" "conditional-blocks" "waits-for" "related"
-    "discovered-from" "replies-to" "relates-to" "duplicates" "supersedes"
-    "caused-by")
+  '("blocks" "tracks" "related" "parent-child" "discovered-from" "until"
+    "caused-by" "validates" "relates-to" "supersedes")
   "Common Beads dependency types.")
 
 (defun beads-edit--workspace (&optional workspace)
@@ -154,7 +153,7 @@
        (format "%s" data))))
 
 (defun beads-edit--mutate (arguments workspace action &optional callback)
-  "Run br ARGUMENTS in WORKSPACE and report ACTION.
+  "Run bd ARGUMENTS in WORKSPACE and report ACTION.
 
 Call CALLBACK with decoded JSON after success, then refresh matching UI
 buffers."
@@ -197,10 +196,12 @@ buffers."
       (when (and destructive
                  (not (y-or-n-p "Notesを大幅に短縮または削除します。保存しますか? ")))
         (user-error "Notesの保存を取り消しました"))
-      (beads-br-sync (append (list "update" beads-notes--id "--notes" notes
-                                   "--if-unchanged" beads-notes--updated-at)
-                             (when destructive '("--force"))
-                             '("--json"))
+      ;; bdには更新日時を条件にする原子的な更新がない。
+      ;; 取得と更新の間の変更は検出できない。
+      (let ((current (beads-edit--read-issue beads-notes--id beads-notes--workspace)))
+        (unless (equal (beads-object-get current 'updated_at) beads-notes--updated-at)
+          (user-error "Issueが更新されました。notesを確認してから再編集してください")))
+      (beads-br-sync (list "update" beads-notes--id "--notes" notes "--json")
                      beads-notes--workspace)
       (let ((workspace beads-notes--workspace))
         (set-buffer-modified-p nil)
@@ -401,7 +402,7 @@ buffers."
     (when (string-empty-p text)
       (user-error "Comment cannot be empty"))
     (beads-edit--mutate
-     (list "comments" "add" id "--message" text "--json")
+     (list "comments" "add" id text "--json")
      workspace (format "Commented on %s" id))))
 
 (defun beads-edit--labels (workspace)
@@ -429,7 +430,7 @@ buffers."
     (when (string-empty-p label)
       (user-error "Label cannot be empty"))
     (beads-edit--mutate
-     (list "label" "add" id "--label" label "--json")
+     (list "label" "add" id label "--json")
      workspace (format "Added label to %s" id))))
 
 ;;;###autoload
@@ -442,7 +443,7 @@ buffers."
          (labels (beads-object-get issue 'labels))
          (label (completing-read "Remove label: " labels nil t)))
     (beads-edit--mutate
-     (list "label" "remove" id "--label" label "--json")
+     (list "label" "remove" id label "--json")
      workspace (format "Removed label from %s" id))))
 
 ;;;###autoload

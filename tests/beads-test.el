@@ -110,7 +110,7 @@
                (should (string-match-p
                         (regexp-quote (concat "beads-emacs: " beads-version))
                         text))
-               (should (string-match-p "br:          custom-br 1.0" text))
+               (should (string-match-p "bd:          custom-br 1.0" text))
                (should (string-match-p "bv:          custom-bv 1.0" text))))
            (should (equal (mapcar #'car (nreverse calls))
                           '("custom-br" "custom-bv")))

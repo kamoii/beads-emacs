@@ -311,10 +311,10 @@
             (vui-mount (vui-component 'beads-issue-list :workspace "/tmp/work/") name t)
             (beads-issue-list-ready)
             (sleep-for 0.05)
-            (should (equal (car calls) '("ready" "--json")))
+            (should (equal (car calls) '("ready" "--limit" "0" "--json")))
             (beads-issue-list-blocked)
             (sleep-for 0.05)
-            (should (equal (car calls) '("blocked" "--limit" "0" "--json")))
+            (should (equal (car calls) '("blocked" "--json")))
             (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "needle")))
               (beads-issue-list-search))
             (sleep-for 0.05)
@@ -332,7 +332,7 @@
                        (push args calls))))
             (vui-mount (vui-component 'beads-issue-list :workspace "/tmp/work/"
                                       :initial-view '(open)) name t)
-            (should (equal (car calls) '("list" "--deferred" "--json")))))
+            (should (equal (car calls) '("list" "--all" "--limit" "0" "--json")))))
       (when-let* ((buffer (get-buffer name))) (kill-buffer buffer)))))
 
 (ert-deftest beads-issue-list-direct-keys-match-list-mode ()
@@ -421,7 +421,7 @@
             (vui-mount (vui-component 'beads-issue-list
                                       :workspace "/tmp/work/")
                        (buffer-name) t))
-          (should (equal (car calls) '(("list" "--all" "--json") "/tmp/work/")))
+          (should (equal (car calls) '(("list" "--all" "--limit" "0" "--json") "/tmp/work/")))
           (funcall failure '(:stderr "Network failure"))
           (sleep-for 0.05)
           (with-current-buffer " *beads-ui-browser-test*"
@@ -519,7 +519,7 @@
             (setq-local beads-workspace "/tmp/work/" beads-show-id "demo-1")
             (vui-mount (vui-component 'beads-issue-detail :workspace beads-workspace :id beads-show-id)
                        (buffer-name) t))
-          (should (equal (car calls) '(("show" "demo-1" "--json") "/tmp/work/")))
+          (should (equal (car calls) '(("show" "demo-1" "--include-comments" "--include-dependents" "--json") "/tmp/work/")))
           (funcall success '((("id" . "demo-1") ("title" . "Example"))))
           (sleep-for 0.05)
           (with-current-buffer " *beads-ui-detail-fetch*"

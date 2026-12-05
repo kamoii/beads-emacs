@@ -14,14 +14,15 @@
                 beads-notes--original "最初の調査\n")
     (insert "最初の調査\n* 続き\n")
     (let (args closed refreshed)
-      (cl-letf (((symbol-function 'beads-br-sync)
+      (cl-letf (((symbol-function 'beads-edit--read-issue)
+                 (lambda (&rest _) '((updated_at . "2026-01-01T00:00:00Z"))))
+                ((symbol-function 'beads-br-sync)
                  (lambda (arguments _workspace) (setq args arguments)))
                 ((symbol-function 'quit-window) (lambda (&rest _) (setq closed t)))
                 ((symbol-function 'beads-edit--refresh-workspace)
                  (lambda (_) (setq refreshed t))))
         (beads-notes-save)
-        (should (equal args '("update" "x-1" "--notes" "最初の調査\n* 続き\n"
-                              "--if-unchanged" "2026-01-01T00:00:00Z" "--json")))
+        (should (equal args '("update" "x-1" "--notes" "最初の調査\n* 続き\n" "--json")))
         (should closed)
         (should refreshed)))))
 
@@ -50,12 +51,30 @@
     (insert "あい")
     (let (args)
       (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) t))
+                ((symbol-function 'beads-edit--read-issue)
+                 (lambda (&rest _) '((updated_at . "2026-01-01T00:00:00Z"))))
                 ((symbol-function 'beads-br-sync)
                  (lambda (arguments _workspace) (setq args arguments)))
                 ((symbol-function 'quit-window) #'ignore)
                 ((symbol-function 'beads-edit--refresh-workspace) #'ignore))
         (beads-notes-save)
-        (should (member "--force" args))))))
+        (should (equal args '("update" "x-1" "--notes" "あい" "--json")))))))
+
+(ert-deftest beads-edit-notes-conflict-keeps-editor-open ()
+  (with-temp-buffer
+    (org-mode)
+    (setq-local beads-notes--id "x-1" beads-notes--workspace "/tmp/"
+                beads-notes--updated-at "old" beads-notes--original "before")
+    (insert "after")
+    (let (updated closed)
+      (cl-letf (((symbol-function 'beads-edit--read-issue)
+                 (lambda (&rest _) '((updated_at . "new"))))
+                ((symbol-function 'beads-br-sync) (lambda (&rest _) (setq updated t)))
+                ((symbol-function 'quit-window) (lambda (&rest _) (setq closed t))))
+        (should-error (beads-notes-save) :type 'user-error)
+        (should-not updated)
+        (should-not closed)
+        (should (buffer-modified-p))))))
 
 (defmacro beads-edit-test--capture-mutation (binding &rest body)
   "Run BODY and bind BINDING to arguments passed to the mutation boundary."
@@ -297,7 +316,7 @@
             (beads-edit-test--capture-mutation captured
                                                (beads-add-comment "bve-5" root)))))
      (should (equal (car comment)
-                    '("comments" "add" "bve-5" "--message"
+                    '("comments" "add" "bve-5"
                       "A useful comment" "--json"))))))
 
 (ert-deftest beads-edit-label-commands-use-installed-envelopes ()
@@ -315,7 +334,7 @@
             (beads-edit-test--capture-mutation captured
                                                (beads-add-label "bve-6" root)))))
      (should (equal (car add)
-                    '("label" "add" "bve-6" "--label" "ui" "--json"))))
+                    '("label" "add" "bve-6" "ui" "--json"))))
    (let ((remove
           (cl-letf (((symbol-function 'beads-edit--read-issue)
                      (lambda (_id _workspace)
@@ -325,7 +344,7 @@
             (beads-edit-test--capture-mutation captured
                                                (beads-remove-label "bve-6" root)))))
      (should (equal (car remove)
-                    '("label" "remove" "bve-6" "--label" "emacs"
+                    '("label" "remove" "bve-6" "emacs"
                       "--json"))))))
 
 (ert-deftest beads-edit-dependency-add-and-confirmed-remove-command-lines ()

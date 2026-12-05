@@ -11,7 +11,7 @@
 
 ;;; Commentary:
 
-;; An Emacs interface to the `br' issue tracker and the graph-aware `bv'
+;; An Emacs interface to the `bd' issue tracker and the graph-aware `bv'
 ;; analysis tool.  Run `M-x beads' (or its shorter alias `M-x bv') in a Beads
 ;; workspace to browse its issues.
 
@@ -63,7 +63,7 @@ Keep this in sync with the Version header in beads.el.")
       (princ "Beads environment\n\n")
       (princ (format "Workspace:   %s\n" workspace))
       (princ (format "beads-emacs: %s\n" beads-version))
-      (princ (format "br:          %s\n" br-version))
+      (princ (format "bd:          %s\n" br-version))
       (princ (format "bv:          %s\n" viewer-version)))))
 
 ;;;###autoload
