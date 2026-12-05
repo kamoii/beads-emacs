@@ -8,6 +8,7 @@
 (require 'vui)
 (require 'beads-core)
 (require 'beads-monitor)
+(require 'beads-history)
 (require 'beads-list)
 (require 'beads-show)
 (require 'beads-transient)
@@ -505,10 +506,14 @@
 
 (vui-defcomponent beads-issue-list (workspace &optional initial-view)
   :state ((issues nil) (total nil) (loading t) (loaded nil) (error-message nil)
+          (history-generation 0)
           (journal-disabled nil)
           (view (or initial-view '(all))) (filter nil) (sort beads-ui--default-sort))
   :render
-  (let* ((on-success
+  (let* ((history-ref (vui-use-ref 0))
+         (loaded-ref (vui-use-ref nil))
+         (journal-ref (vui-use-ref nil))
+         (on-success
           (vui-async-callback (json)
             (let* ((result (beads-json-issues json))
                    (result (if (eq (car view) 'open)
@@ -519,6 +524,8 @@
                              result))
                    (count (beads-object-get json 'total)))
               (vui-batch
+               (when (car loaded-ref)
+                 (vui-set-state :history-generation (cl-incf (car history-ref))))
                (vui-set-state :issues result)
                (vui-set-state :total (if (numberp count) count (length result)))
                (vui-set-state :loaded t)
@@ -527,14 +534,18 @@
          (on-error
           (vui-async-callback (data)
             (vui-batch
+             (when (car loaded-ref)
+               (vui-set-state :history-generation (cl-incf (car history-ref))))
              (vui-set-state :loading nil)
              (vui-set-state :error-message
                             (or (plist-get data :stderr) "Failed to load issues")))))
          (refresh
           (lambda ()
-            (vui-set-state :loading t)
+            (unless (car loaded-ref) (vui-set-state :loading t))
             (beads-br-async (beads-ui--view-args view)
                             on-success on-error workspace (current-buffer)))))
+    (setcar loaded-ref loaded)
+    (setcar journal-ref journal-disabled)
     (vui-use-effect (workspace view)
       (when (derived-mode-p 'beads-issue-list-mode)
         (setq-local beads-ui--refresh-function
@@ -547,8 +558,10 @@
     (vui-use-effect (workspace view)
       (beads-ui--subscribe
        workspace (vui-async-callback (_event)
-                   (vui-set-state :journal-disabled
-                                  (eq (beads-monitor-journal-status workspace) 'disabled))
+                   (let ((disabled (eq (beads-monitor-journal-status workspace) 'disabled)))
+                     (unless (eq disabled (car journal-ref))
+                       (setcar journal-ref disabled)
+                       (vui-set-state :journal-disabled disabled)))
                    (funcall refresh))))
     (let* ((set-filter (vui-async-callback (value) (vui-set-state :filter value)))
            (set-sort (vui-async-callback (value) (vui-set-state :sort value)))
@@ -577,7 +590,10 @@
            (vui-text "Loading issues...")
          (vui-component 'beads-issue-list-table
                         :issues shown :blocked (eq (car view) 'blocked)
-                        :on-open (lambda (id) (beads-display-issue id workspace))))))))
+                        :on-open (lambda (id) (beads-display-issue id workspace))))
+       (vui-text "")
+       (vui-component 'beads-history :key 'workspace-history :workspace workspace
+                      :refresh-token history-generation)))))
 
 ;;;###autoload
 (defun beads-browse-issues (&optional directory kind query)
@@ -734,9 +750,13 @@
      (beads-ui--detail-section "Notes" (beads-object-get issue 'notes)))))
 
 (vui-defcomponent beads-issue-detail (workspace id)
-  :state ((issue nil) (loaded nil) (error-message nil) (journal-disabled nil))
+  :state ((issue nil) (loaded nil) (error-message nil) (journal-disabled nil)
+          (history-generation 0))
   :render
   (let* ((issue-ref (vui-use-ref nil))
+         (history-ref (vui-use-ref 0))
+         (loaded-ref (vui-use-ref nil))
+         (journal-ref (vui-use-ref nil))
          (on-success
           (vui-async-callback (json)
             (let ((issues (beads-json-issues json)))
@@ -744,16 +764,23 @@
                   (progn
                     (when (derived-mode-p 'beads-issue-show-mode)
                       (setq-local beads-show-issue (car issues)))
-                    (vui-batch (vui-set-state :issue (car issues))
+                    (vui-batch (when (car loaded-ref)
+                                 (vui-set-state :history-generation (cl-incf (car history-ref))))
+                               (vui-set-state :issue (car issues))
                                (vui-set-state :loaded t)
                                (vui-set-state :error-message nil)))
                 (vui-set-state :error-message "Show returned no issue")))))
          (on-error
           (vui-async-callback (data)
-            (vui-set-state :error-message (or (plist-get data :stderr) "Failed to load issue"))))
+            (vui-batch
+             (when (car loaded-ref)
+               (vui-set-state :history-generation (cl-incf (car history-ref))))
+             (vui-set-state :error-message (or (plist-get data :stderr) "Failed to load issue")))))
          (refresh (lambda () (beads-br-async (list "show" id "--include-comments"
                                                     "--include-dependents" "--json")
                                              on-success on-error workspace))))
+    (setcar loaded-ref loaded)
+    (setcar journal-ref journal-disabled)
     (vui-use-effect (workspace id)
       (when (derived-mode-p 'beads-issue-show-mode)
         (setq-local beads-issue-show--refresh-function
@@ -765,8 +792,10 @@
       (beads-ui--subscribe
        workspace
        (vui-async-callback (event)
-         (vui-set-state :journal-disabled
-                        (eq (beads-monitor-journal-status workspace) 'disabled))
+         (let ((disabled (eq (beads-monitor-journal-status workspace) 'disabled)))
+           (unless (eq disabled (car journal-ref))
+             (setcar journal-ref disabled)
+             (vui-set-state :journal-disabled disabled)))
          (when (beads-ui--detail-affected-p event id (car issue-ref))
            (funcall refresh)))))
     (vui-vstack
@@ -777,7 +806,10 @@
                         :on-open (lambda (other-id) (beads-display-issue other-id workspace)))
        (vui-flex :width 'window :spacing 2 :justify :space-between
          (vui-text (format "Loading issue %s..." id))
-         (when journal-disabled (beads-ui--journal-warning)))))))
+         (when journal-disabled (beads-ui--journal-warning))))
+     (vui-text "")
+     (vui-component 'beads-history :key 'issue-history :workspace workspace :issue-id id
+                    :refresh-token history-generation))))
 
 ;;;###autoload
 (defun beads-display-issue (id &optional workspace)
