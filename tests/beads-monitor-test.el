@@ -107,5 +107,40 @@
       (when stop (funcall stop))
       (delete-directory root t))))
 
+(ert-deftest beads-monitor-real-bd-reports-journal-setting ()
+  "実際のbdのジャーナル設定を非同期に確認する。"
+  (skip-unless (and (getenv "BEADS_BD_INTEGRATION") (executable-find "bd")))
+  (let* ((root (make-temp-file "beads-journal-check" t))
+         (default-directory root)
+         (process-environment (copy-sequence process-environment))
+         (beads-monitor--states (make-hash-table :test #'equal))
+         (beads-br-executable "bd")
+         (beads-monitor-poll-interval 60)
+         stop)
+    (unwind-protect
+        (progn
+          (make-directory (expand-file-name "dolt-config" root))
+          (setenv "DOLT_ROOT_PATH" (expand-file-name "dolt-config" root))
+          (setenv "BD_EVENTS_JOURNAL" nil)
+          (with-temp-buffer
+            (should (zerop (process-file "bd" nil t nil "init" "--prefix" "test"
+                                         "--non-interactive" "--skip-agents" "--skip-hooks"))))
+          (setq stop (beads-monitor-subscribe root #'ignore))
+          (let ((deadline (+ (float-time) 15)))
+            (while (and (< (float-time) deadline)
+                        (not (beads-monitor-journal-status root)))
+              (accept-process-output nil 0.1))
+            (should (eq (beads-monitor-journal-status root) 'disabled)))
+          (setenv "BD_EVENTS_JOURNAL" "1")
+          (beads-monitor--check-journal (gethash (beads-monitor--key root nil)
+                                                  beads-monitor--states))
+          (let ((deadline (+ (float-time) 15)))
+            (while (and (< (float-time) deadline)
+                        (not (eq (beads-monitor-journal-status root) 'enabled)))
+              (accept-process-output nil 0.1))
+            (should (eq (beads-monitor-journal-status root) 'enabled))))
+      (when stop (funcall stop))
+      (delete-directory root t))))
+
 (provide 'beads-monitor-test)
 ;;; beads-monitor-test.el ends here

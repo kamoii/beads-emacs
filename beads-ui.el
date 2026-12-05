@@ -486,6 +486,7 @@
 
 (vui-defcomponent beads-issue-list (workspace &optional initial-view)
   :state ((issues nil) (total nil) (loading t) (loaded nil) (error-message nil)
+          (journal-disabled nil)
           (view (or initial-view '(all))) (filter nil) (sort beads-ui--default-sort))
   :render
   (let* ((on-success
@@ -526,7 +527,10 @@
       nil)
     (vui-use-effect (workspace view)
       (beads-ui--subscribe
-       workspace (vui-async-callback (_event) (funcall refresh))))
+       workspace (vui-async-callback (_event)
+                   (vui-set-state :journal-disabled
+                                  (eq (beads-monitor-journal-status workspace) 'disabled))
+                   (funcall refresh))))
     (let* ((set-filter (vui-async-callback (value) (vui-set-state :filter value)))
            (set-sort (vui-async-callback (value) (vui-set-state :sort value)))
            (filtered (beads-ui--filter-issues issues filter))
@@ -546,6 +550,8 @@
                                                  (setq-local beads-ui--sort sort
                                                              beads-ui--set-sort set-sort)
                                                  (beads-ui-sort-menu))))
+       (when journal-disabled
+         (vui-text "イベントジャーナルが無効です。変更は定期確認で反映されます。" :face 'warning))
        (when error-message (vui-text error-message :face 'error))
        (if (and loading (not loaded))
            (vui-text "Loading issues...")
@@ -705,7 +711,7 @@
      (beads-ui--detail-section "Notes" (beads-object-get issue 'notes)))))
 
 (vui-defcomponent beads-issue-detail (workspace id)
-  :state ((issue nil) (loaded nil) (error-message nil))
+  :state ((issue nil) (loaded nil) (error-message nil) (journal-disabled nil))
   :render
   (let* ((issue-ref (vui-use-ref nil))
          (on-success
@@ -736,9 +742,13 @@
       (beads-ui--subscribe
        workspace
        (vui-async-callback (event)
+         (vui-set-state :journal-disabled
+                        (eq (beads-monitor-journal-status workspace) 'disabled))
          (when (beads-ui--detail-affected-p event id (car issue-ref))
            (funcall refresh)))))
     (vui-vstack
+     (when journal-disabled
+       (vui-text "イベントジャーナルが無効です。変更は定期確認で反映されます。" :face 'warning))
      (when error-message (vui-text error-message :face 'error))
      (if loaded
          (vui-component 'beads-issue-detail-view :issue issue

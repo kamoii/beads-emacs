@@ -22,10 +22,54 @@
   :group 'beads)
 
 (cl-defstruct (beads-monitor--state (:constructor beads-monitor--make-state))
-  workspace database executable subscribers process pending seq retry baseline snapshot snapshot-process snapshot-timer)
+  workspace database executable subscribers process pending seq retry baseline snapshot snapshot-process snapshot-timer journal-status journal-process)
 
 (defvar beads-monitor--states (make-hash-table :test #'equal)
   "Active monitors keyed by workspace and database arguments.")
+
+(defun beads-monitor-journal-status (workspace)
+  "Return the journal status for WORKSPACE, or nil when unknown."
+  (let* ((root (let ((beads-workspace nil)) (beads-workspace-root workspace)))
+         (state (gethash (beads-monitor--key root (beads--database-arguments root))
+                         beads-monitor--states)))
+    (when state (beads-monitor--state-journal-status state))))
+
+(defun beads-monitor--check-journal (state)
+  "Check the effective journal setting for STATE asynchronously."
+  (unless (process-live-p (beads-monitor--state-journal-process state))
+    (let ((buffer (generate-new-buffer " *Beads journal status*"))
+          (errors (generate-new-buffer " *Beads journal errors*"))
+          (default-directory (beads-monitor--state-workspace state)))
+      (condition-case err
+          (let ((process
+                 (make-process
+                  :name "beads-journal-status" :buffer buffer :stderr errors
+                  :noquery t :connection-type 'pipe :coding 'utf-8-unix
+                  :command (append (list (beads--resolve-executable
+                                          (beads-monitor--state-executable state)))
+                                   (beads-monitor--state-database state)
+                                   '("config" "get" "events-journal" "--json"))
+                  :sentinel
+                  (lambda (proc _event)
+                    (when (memq (process-status proc) '(exit signal failed))
+                      (when (and (= (process-exit-status proc) 0) (buffer-live-p buffer))
+                        (let* ((data (condition-case nil
+                                         (with-current-buffer buffer
+                                           (goto-char (point-min))
+                                           (json-parse-buffer :object-type 'alist))
+                                       (error nil)))
+                               (value (beads-object-get data 'value))
+                               (status (cond ((member value '("true" "1" "yes" "on" t)) 'enabled)
+                                             ((member value '("false" "0" "no" "off" :json-false)) 'disabled))))
+                          (unless (eq status (beads-monitor--state-journal-status state))
+                            (setf (beads-monitor--state-journal-status state) status)
+                            (beads-monitor--notify state nil))))
+                      (when (buffer-live-p buffer) (kill-buffer buffer))
+                      (when (buffer-live-p errors) (kill-buffer errors))
+                      (setf (beads-monitor--state-journal-process state) nil))))))
+            (setf (beads-monitor--state-journal-process state) process))
+        (error (kill-buffer buffer) (kill-buffer errors)
+               (message "Beads journal check failed: %s" (error-message-string err)))))))
 
 (defun beads-monitor--key (workspace database)
   "Return the monitor key for WORKSPACE and DATABASE arguments."
@@ -136,6 +180,7 @@
   (setf (beads-monitor--state-snapshot-timer state) nil)
   (when (and (beads-monitor--state-subscribers state)
              (not (process-live-p (beads-monitor--state-snapshot-process state))))
+    (beads-monitor--check-journal state)
     (let ((buffer (generate-new-buffer " *Beads snapshot*"))
           (errors (generate-new-buffer " *Beads snapshot errors*"))
           (default-directory (beads-monitor--state-workspace state)))
@@ -190,7 +235,10 @@ needed.  Multiple subscriptions share one process."
                       new)))
          (token (make-symbol "beads-monitor")))
     (let ((subscriber (vector token (current-buffer) callback nil nil nil)))
-      (push subscriber (beads-monitor--state-subscribers state)))
+      (push subscriber (beads-monitor--state-subscribers state))
+      (when (beads-monitor--state-journal-status state)
+        (aset subscriber 3 t)
+        (aset subscriber 5 (run-at-time 0 nil #'beads-monitor--deliver subscriber))))
     (unless (or (beads-monitor--state-process state)
                 (beads-monitor--state-retry state))
       (beads-monitor--start state)
@@ -210,6 +258,8 @@ needed.  Multiple subscriptions share one process."
           (cancel-timer (beads-monitor--state-snapshot-timer state)))
         (when (process-live-p (beads-monitor--state-snapshot-process state))
           (delete-process (beads-monitor--state-snapshot-process state)))
+        (when (process-live-p (beads-monitor--state-journal-process state))
+          (delete-process (beads-monitor--state-journal-process state)))
         (when (process-live-p (beads-monitor--state-process state))
           (delete-process (beads-monitor--state-process state)))
         (remhash key beads-monitor--states)))))
