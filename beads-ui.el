@@ -124,6 +124,11 @@
 
 (defvar-local beads-ui--last-echoed-warning nil)
 
+(defun beads-ui--journal-warning ()
+  "ジャーナルの警告マークを返す。"
+  (let ((warning "イベントジャーナルが無効です。変更は定期確認で反映されます。有効化: bd config set events-journal true"))
+    (vui-text "⚠️" :face 'warning :help-echo warning :beads-warning warning)))
+
 (defun beads-ui--echo-warning ()
   "ポイント上の警告をエコー領域に表示する。"
   (let ((warning (or (get-text-property (point) 'beads-warning)
@@ -566,8 +571,7 @@
                                                              beads-ui--set-sort set-sort)
                                                  (beads-ui-sort-menu))))
         (when journal-disabled
-          (let ((warning "イベントジャーナルが無効です。変更は定期確認で反映されます。有効化: bd config set events-journal true"))
-            (vui-text "⚠️" :face 'warning :help-echo warning :beads-warning warning))))
+          (beads-ui--journal-warning)))
        (when error-message (vui-text error-message :face 'error))
        (if (and loading (not loaded))
            (vui-text "Loading issues...")
@@ -598,6 +602,7 @@
 
 (define-derived-mode beads-issue-show-mode vui-mode "Beads-Issue"
   "Major mode for a Vui Beads issue detail buffer."
+  (add-hook 'post-command-hook #'beads-ui--echo-warning nil t)
   (setq-local truncate-lines nil word-wrap t)
   (visual-line-mode 1)
   (setq-local revert-buffer-function (lambda (&rest _) (beads-issue-show-refresh))))
@@ -682,13 +687,15 @@
                         (vui-text (format "[%s]" type) :face 'beads-muted-face)))))
       relations))))
 
-(vui-defcomponent beads-issue-detail-view (issue on-open)
+(vui-defcomponent beads-issue-detail-view (issue on-open &optional journal-disabled)
   :render
   (let ((status (beads-object-get issue 'status))
         (labels (beads-object-get issue 'labels)))
     (vui-vstack
-     (vui-text (beads-show--string (beads-object-get issue 'title))
-               :face '(:height 1.35 :weight bold))
+     (vui-flex :width 'window :spacing 2 :justify :space-between
+       (vui-text (beads-show--string (beads-object-get issue 'title))
+                 :face '(:height 1.35 :weight bold))
+       (when journal-disabled (beads-ui--journal-warning)))
      (vui-text (beads-show--string (beads-object-get issue 'id))
                :face '(:inherit beads-issue-id-face :underline nil))
      (vui-text "")
@@ -763,13 +770,14 @@
          (when (beads-ui--detail-affected-p event id (car issue-ref))
            (funcall refresh)))))
     (vui-vstack
-     (when journal-disabled
-       (vui-text "イベントジャーナルが無効です。変更は定期確認で反映されます。" :face 'warning))
      (when error-message (vui-text error-message :face 'error))
      (if loaded
          (vui-component 'beads-issue-detail-view :issue issue
+                        :journal-disabled journal-disabled
                         :on-open (lambda (other-id) (beads-display-issue other-id workspace)))
-       (vui-text (format "Loading issue %s..." id))))))
+       (vui-flex :width 'window :spacing 2 :justify :space-between
+         (vui-text (format "Loading issue %s..." id))
+         (when journal-disabled (beads-ui--journal-warning)))))))
 
 ;;;###autoload
 (defun beads-display-issue (id &optional workspace)
