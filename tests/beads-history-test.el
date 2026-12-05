@@ -21,7 +21,7 @@
             (sleep-for 0.05)
             (should (string-match-p "12345678.*alice.*Example" (buffer-string)))
             (vui-mount (vui-component 'beads-history :workspace "/tmp/") (current-buffer) t)
-            (should (equal args '("sql" "SELECT * FROM dolt_log" "--json")))
+            (should (equal args '("sql" "SELECT * FROM dolt_log ORDER BY date DESC, commit_hash DESC" "--json")))
             (funcall callback '((("commit_hash" . "abcdefghi") ("date" . "2026-01-02T03:04:05Z")
                                  ("committer" . "bob") ("message" . "Fix issue"))))
             (sleep-for 0.05)
@@ -83,6 +83,33 @@
             (should-not (string-match-p "コミット履歴を取得できませんでした" (buffer-string)))
             (should (string-match-p "12345678" (buffer-string)))))
       (when-let* ((buffer (get-buffer " *history cancel*"))) (kill-buffer buffer)))))
+
+(ert-deftest beads-history-shows-more-and-preserves-limit-on-remount ()
+  (dolist (issue-id '(nil "x-1"))
+    (let ((size (if issue-id 10 20)) callback)
+      (unwind-protect
+          (cl-letf (((symbol-function 'beads-monitor-subscribe) (lambda (&rest _) #'ignore))
+                    ((symbol-function 'beads-history--request)
+                     (lambda (_args ok _err _workspace _buffer) (setq callback ok))))
+            (with-current-buffer (get-buffer-create " *history pagination*")
+              (vui-mount (vui-component 'beads-history :workspace "/tmp/" :issue-id issue-id)
+                         (current-buffer) t)
+              (funcall callback
+                       (cl-loop for i from 1 to (+ size 1)
+                                collect (if issue-id
+                                            `(("CommitHash" . ,(format "%08d" i)))
+                                          `(("commit_hash" . ,(format "%08d" i))))))
+              (sleep-for 0.05)
+              (should (string-match-p (regexp-quote "Type + to show more history") (buffer-string)))
+              (should-not (string-match-p (format "%08d" (1+ size)) (buffer-string)))
+              (beads-history-show-more)
+              (sleep-for 0.05)
+              (should (string-match-p (format "%08d" (1+ size)) (buffer-string)))
+              (should-not (string-match-p (regexp-quote "Type + to show more history") (buffer-string)))
+              (vui-mount (vui-component 'beads-history :workspace "/tmp/" :issue-id issue-id)
+                         (current-buffer) t)
+              (should (string-match-p (format "%08d" (1+ size)) (buffer-string)))))
+        (when-let* ((buffer (get-buffer " *history pagination*"))) (kill-buffer buffer))))))
 
 (provide 'beads-history-test)
 ;;; beads-history-test.el ends here

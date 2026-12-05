@@ -14,6 +14,19 @@
 (defvar-local beads-history--cache nil
   "このバッファで表示したコミット履歴。")
 
+(defvar-local beads-history--limits nil
+  "ワークスペースとissueごとの履歴表示件数。")
+
+(defvar-local beads-history--show-more-function nil
+  "現在の履歴の表示件数を増やす関数。")
+
+(defun beads-history-show-more ()
+  "現在のコミット履歴をさらに表示する。"
+  (interactive)
+  (if beads-history--show-more-function
+      (funcall beads-history--show-more-function)
+    (user-error "表示できるコミット履歴がありません")))
+
 (defun beads-history--cached (workspace issue-id)
   "WORKSPACEとISSUE-IDの表示済み履歴を返す。"
   (when beads-history--cache
@@ -56,7 +69,7 @@
   "Return bd history arguments for ISSUE-ID or the full database."
   (if issue-id
       (list "history" issue-id "--json")
-    (list "sql" "SELECT * FROM dolt_log" "--json")))
+    (list "sql" "SELECT * FROM dolt_log ORDER BY date DESC, commit_hash DESC" "--json")))
 
 (defun beads-history--request (arguments callback error-callback workspace buffer)
   "Request ARGUMENTS in WORKSPACE using BUFFER and invoke callbacks."
@@ -65,9 +78,24 @@
 (vui-defcomponent beads-history (workspace &optional issue-id refresh-token)
   :state ((entries (cdr (beads-history--cached workspace issue-id)))
           (loaded (and (beads-history--cached workspace issue-id) t))
-          (error-message nil))
+          (error-message nil)
+          (limit (or (and beads-history--limits
+                          (gethash (list workspace issue-id) beads-history--limits))
+                     (if issue-id 10 20))))
   :render
-  (let ((ok (vui-async-callback (json)
+  (let ((more (vui-async-callback ()
+                (let* ((key (list workspace issue-id))
+                       (size (if issue-id 10 20))
+                       (current (or (and beads-history--limits
+                                         (gethash key beads-history--limits)) size))
+                       (history (cdr (beads-history--cached workspace issue-id))))
+                  (if (<= (length history) current)
+                      (message "これ以上のコミット履歴はありません")
+                    (unless beads-history--limits
+                      (setq-local beads-history--limits (make-hash-table :test #'equal)))
+                    (puthash key (+ current size) beads-history--limits)
+                    (vui-set-state :limit (+ current size))))))
+        (ok (vui-async-callback (json)
               (beads-history--remember workspace issue-id json)
               (vui-batch (vui-set-state :entries json)
                          (vui-set-state :loaded t)
@@ -83,6 +111,11 @@
                                     (if (string-empty-p (string-trim stderr))
                                         "コミット履歴を取得できませんでした。"
                                       (string-trim stderr)))))))))
+    (vui-use-effect (workspace issue-id)
+      (setq-local beads-history--show-more-function more)
+      (lambda ()
+        (when (eq beads-history--show-more-function more)
+          (setq beads-history--show-more-function nil))))
     (vui-use-effect (workspace issue-id refresh-token)
       (let* ((active t)
              (owner (generate-new-buffer " *Beads history request*"))
@@ -115,7 +148,11 @@
      (when error-message (vui-text error-message :face 'warning))
      (cond ((not loaded) nil)
            ((null entries) (unless error-message (vui-text "No commits")))
-           (t (mapcar (lambda (entry) (beads-history--row entry issue-id)) entries))))))
+           (t (vui-vstack
+               (mapcar (lambda (entry) (beads-history--row entry issue-id))
+                       (seq-take entries limit))
+               (when (> (length entries) limit)
+                 (vui-text "Type + to show more history" :face 'shadow))))))))
 
 (provide 'beads-history)
 ;;; beads-history.el ends here

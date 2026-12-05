@@ -199,6 +199,8 @@
 
 (define-key beads-issue-list-mode-map (kbd "a") #'beads-issue-list-all)
 
+(define-key beads-issue-list-mode-map (kbd "+") #'beads-history-show-more)
+
 (define-key beads-issue-list-mode-map (kbd "o") #'beads-issue-list-open)
 
 (define-key beads-issue-list-mode-map (kbd "O") #'beads-issue-list-open)
@@ -627,6 +629,7 @@
   (define-key beads-issue-show-mode-map (kbd key)
               (lookup-key beads-show-mode-map (kbd key))))
 (define-key beads-issue-show-mode-map (kbd "g") #'beads-issue-show-refresh)
+(define-key beads-issue-show-mode-map (kbd "+") #'beads-history-show-more)
 (define-key beads-issue-show-mode-map (kbd "?") #'beads-issue-show-menu)
 
 (transient-define-prefix beads-issue-show-menu ()
