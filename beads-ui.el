@@ -122,6 +122,17 @@
 (defvar-local beads-ui--last-echoed-time nil
   "直前にエコー領域へ表示した更新日時。")
 
+(defvar-local beads-ui--last-echoed-warning nil)
+
+(defun beads-ui--echo-warning ()
+  "ポイント上の警告をエコー領域に表示する。"
+  (let ((warning (get-text-property (point) 'beads-warning)))
+    (if warning
+        (unless (equal warning beads-ui--last-echoed-warning)
+          (setq beads-ui--last-echoed-warning warning)
+          (message "%s" warning))
+      (setq beads-ui--last-echoed-warning nil))))
+
 (defun beads-ui--echo-updated-time ()
   "ポイント上の日時をエコー領域に表示する。"
   (let ((time (get-text-property (point) 'beads-updated-time)))
@@ -169,6 +180,7 @@
   "Major mode for a Vui Beads issue list."
   (add-hook 'post-command-hook #'beads-ui--echo-truncated-id nil t)
   (add-hook 'post-command-hook #'beads-ui--echo-updated-time nil t)
+  (add-hook 'post-command-hook #'beads-ui--echo-warning nil t)
   (define-key beads-issue-list-mode-map (kbd "RET") #'beads-ui--open-row)
   (define-key beads-issue-list-mode-map (kbd "?") #'beads-issue-list-menu)
   (define-key beads-issue-list-mode-map (kbd "g") #'beads-issue-list-refresh))
@@ -537,7 +549,8 @@
            (shown (sort (copy-sequence filtered)
                         (lambda (a b) (beads-ui--sort-before-p a b sort)))))
       (vui-vstack
-       (vui-hstack :spacing 2
+       (vui-flex :width 'window :spacing 2 :justify :space-between
+        (vui-hstack :spacing 2
                    (vui-text (format "%s/%s" (if loaded (length shown) "—")
                                      (if loaded total "—")) :face 'beads-muted-face)
                    (vui-button (format "View: %s%s  Filter: %s" (car view) (if (cdr view) (format "=%s" (cdr view)) "") (beads-ui--filter-text filter))
@@ -550,8 +563,9 @@
                                                  (setq-local beads-ui--sort sort
                                                              beads-ui--set-sort set-sort)
                                                  (beads-ui-sort-menu))))
-       (when journal-disabled
-         (vui-text "イベントジャーナルが無効です。変更は定期確認で反映されます。" :face 'warning))
+        (when journal-disabled
+          (let ((warning "イベントジャーナルが無効です。変更は定期確認で反映されます。"))
+            (vui-text "!" :face 'warning :help-echo warning :beads-warning warning))))
        (when error-message (vui-text error-message :face 'error))
        (if (and loading (not loaded))
            (vui-text "Loading issues...")

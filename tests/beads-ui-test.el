@@ -495,6 +495,33 @@
              "child" issue))
     (should-not (beads-ui--detail-affected-p '(("issue_id" . "other")) "child" issue))))
 
+(ert-deftest beads-ui-journal-warning-in-list-header ()
+  (let ((name " *beads-ui-warning*") callback messages)
+    (unwind-protect
+        (cl-letf (((symbol-function 'beads-ui--subscribe)
+                   (lambda (_workspace fn) (setq callback fn) #'ignore))
+                  ((symbol-function 'beads-monitor-journal-status)
+                   (lambda (_) 'disabled))
+                  ((symbol-function 'beads-br-async)
+                   (lambda (&rest _) nil)))
+          (with-current-buffer (get-buffer-create name)
+            (beads-issue-list-mode)
+            (vui-mount (vui-component 'beads-issue-list :workspace "/tmp/work/") name t)
+            (funcall callback nil)
+            (sleep-for 0.05)
+            (goto-char (point-min))
+            (should (search-forward "Sort:" (line-end-position) t))
+            (should (search-forward "!" (line-end-position) t))
+            (backward-char)
+            (let ((help (get-text-property (point) 'help-echo)))
+              (should (string-match-p "ジャーナル" help))
+              (cl-letf (((symbol-function 'message)
+                         (lambda (format-string &rest args)
+                           (push (apply #'format format-string args) messages))))
+                (run-hooks 'post-command-hook))
+              (should (equal (car messages) help)))))
+      (when-let* ((buffer (get-buffer name))) (kill-buffer buffer)))))
+
 (provide 'beads-ui-test)
 ;;; beads-ui-test.el ends here
 
