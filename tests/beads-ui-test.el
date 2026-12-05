@@ -485,6 +485,16 @@
       (when-let* ((buffer (get-buffer " *beads-ui-empty-test*")))
         (kill-buffer buffer)))))
 
+(ert-deftest beads-ui-detail-refreshes-for-related-changes ()
+  (let ((issue '(("dependencies" . ((("id" . "parent")))))))
+    (should (beads-ui--detail-affected-p nil "child" issue))
+    (should (beads-ui--detail-affected-p '(("issue_id" . "child")) "child" issue))
+    (should (beads-ui--detail-affected-p '(("issue_id" . "parent")) "child" issue))
+    (should (beads-ui--detail-affected-p
+             '(("issue_id" . "other") ("dep" . (("target" . "child"))))
+             "child" issue))
+    (should-not (beads-ui--detail-affected-p '(("issue_id" . "other")) "child" issue))))
+
 (provide 'beads-ui-test)
 ;;; beads-ui-test.el ends here
 

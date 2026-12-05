@@ -7,10 +7,30 @@
 
 (require 'vui)
 (require 'beads-core)
+(require 'beads-monitor)
 (require 'beads-list)
 (require 'beads-show)
 (require 'beads-transient)
 (require 'iso8601)
+
+(defun beads-ui--subscribe (workspace callback)
+  "WORKSPACEの変更をCALLBACKに通知する。"
+  (when beads-auto-refresh-on-change
+    (condition-case err
+        (beads-monitor-subscribe workspace callback)
+      (error
+       (message "Beads monitoring unavailable: %s" (error-message-string err))
+       nil))))
+
+(defun beads-ui--detail-affected-p (event id issue)
+  "EVENTがIDのISSUE表示に影響する場合に非nilを返す。"
+  (let ((changed (beads-object-get event 'issue_id))
+        (target (beads-object-get (beads-object-get event 'dep) 'target)))
+    (or (null event) (equal changed id) (equal target id)
+        (seq-some (lambda (relation)
+                    (equal changed (beads-object-get relation 'id)))
+                  (append (beads-object-get issue 'dependencies)
+                          (beads-object-get issue 'dependents))))))
 
 (defface beads-ui-age-minute-face
   '((((class color) (background dark)) :foreground "#ff6b6b")
@@ -504,6 +524,9 @@
                     beads-ui--set-sort (vui-async-callback (value) (vui-set-state :sort value))))
       (funcall refresh)
       nil)
+    (vui-use-effect (workspace view)
+      (beads-ui--subscribe
+       workspace (vui-async-callback (_event) (funcall refresh))))
     (let* ((set-filter (vui-async-callback (value) (vui-set-state :filter value)))
            (set-sort (vui-async-callback (value) (vui-set-state :sort value)))
            (filtered (beads-ui--filter-issues issues filter))
@@ -545,8 +568,6 @@
     (vui-mount (vui-component 'beads-issue-list :workspace workspace
                               :initial-view (cons (or kind 'all) query))
                name)
-    (with-current-buffer name
-      (beads-watch-workspace #'beads-issue-list-refresh))
     (get-buffer name)))
 
 
@@ -686,7 +707,8 @@
 (vui-defcomponent beads-issue-detail (workspace id)
   :state ((issue nil) (loaded nil) (error-message nil))
   :render
-  (let* ((on-success
+  (let* ((issue-ref (vui-use-ref nil))
+         (on-success
           (vui-async-callback (json)
             (let ((issues (beads-json-issues json)))
               (if issues
@@ -709,6 +731,13 @@
                     (vui-with-async-context (funcall refresh))))
       (funcall refresh)
       nil)
+    (setcar issue-ref issue)
+    (vui-use-effect (workspace id)
+      (beads-ui--subscribe
+       workspace
+       (vui-async-callback (event)
+         (when (beads-ui--detail-affected-p event id (car issue-ref))
+           (funcall refresh)))))
     (vui-vstack
      (when error-message (vui-text error-message :face 'error))
      (if loaded
@@ -738,8 +767,7 @@
         (beads-issue-show-mode)
         (setq-local beads-workspace root beads-show-id id beads-show-issue nil)
         (vui-mount (vui-component 'beads-issue-detail :workspace root :id id)
-                   (buffer-name buffer) t)
-        (beads-watch-workspace #'beads-issue-show-refresh)))
+                   (buffer-name buffer) t)))
     (pop-to-buffer buffer)
     buffer))
 

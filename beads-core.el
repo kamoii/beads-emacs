@@ -50,7 +50,7 @@ The path may be absolute or relative to the selected workspace."
   :type 'string)
 
 (defcustom beads-auto-refresh-on-change t
-  "Whether visible Beads buffers refresh after external JSONL changes."
+  "Whether Beads views refresh after external workspace changes."
   :type 'boolean)
 
 (defcustom beads-auto-refresh-delay 0.25
