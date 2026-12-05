@@ -152,7 +152,8 @@
                (mapcar (lambda (entry) (beads-history--row entry issue-id))
                        (seq-take entries limit))
                (when (> (length entries) limit)
-                 (vui-text "Type + to show more history" :face 'shadow))))))))
+                 (vui-button "Type + to show more history"
+                   :no-decoration t :face 'shadow :on-click more))))))))
 
 (provide 'beads-history)
 ;;; beads-history.el ends here
