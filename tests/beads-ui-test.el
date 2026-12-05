@@ -511,7 +511,7 @@
             (sleep-for 0.05)
             (goto-char (point-min))
             (should (search-forward "Sort:" (line-end-position) t))
-            (should (search-forward "!" (line-end-position) t))
+            (should (search-forward "⚠️" (line-end-position) t))
             (backward-char)
             (let ((help (get-text-property (point) 'help-echo)))
               (should (string-match-p "ジャーナル" help))

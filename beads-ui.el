@@ -567,7 +567,7 @@
                                                  (beads-ui-sort-menu))))
         (when journal-disabled
           (let ((warning "イベントジャーナルが無効です。変更は定期確認で反映されます。"))
-            (vui-text "!" :face 'warning :help-echo warning :beads-warning warning))))
+            (vui-text "⚠️" :face 'warning :help-echo warning :beads-warning warning))))
        (when error-message (vui-text error-message :face 'error))
        (if (and loading (not loaded))
            (vui-text "Loading issues...")
